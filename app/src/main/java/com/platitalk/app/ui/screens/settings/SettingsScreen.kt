@@ -1,0 +1,666 @@
+package com.platitalk.app.ui.screens.settings
+
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.platitalk.app.domain.model.AppThemeMode
+import com.platitalk.app.domain.model.GlassIntensity
+import com.platitalk.app.domain.model.Subscription
+import com.platitalk.app.ui.components.GlassHairlineHorizontal
+import com.platitalk.app.ui.components.LiquidGlassCard
+import com.platitalk.app.ui.components.SlidingSegmentedControl
+import com.platitalk.app.ui.theme.Formatters
+import com.platitalk.app.ui.theme.PlatitalkIcons
+import com.platitalk.app.ui.theme.PlatitalkTheme
+import com.platitalk.app.ui.theme.liquidGlass
+import com.platitalk.app.ui.theme.tabularNumbers
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+    uiState: SettingsUiState,
+    onThemeModeSelected: (AppThemeMode) -> Unit,
+    onGlassIntensitySelected: (GlassIntensity) -> Unit,
+    onToggleReminders: (Boolean) -> Unit,
+    onAddReminderTime: (String) -> Unit,
+    onRemoveReminderTime: (String) -> Unit,
+    onToggleReminderDay: (Int) -> Unit,
+    onToggleSmartMode: (Boolean) -> Unit,
+    onToggleQuickReply: (Boolean) -> Unit,
+    onSendTestNotification: () -> Unit,
+    onOpenNewSubscription: () -> Unit,
+    onEditSubscription: (Subscription) -> Unit,
+    onToggleSubscriptionActive: (Subscription, Boolean) -> Unit,
+    onExportCsvUri: (Uri) -> Unit,
+    onImportCsvUri: (Uri) -> Unit,
+    defaultExportFileName: () -> String,
+    onClearFeedback: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val colors = PlatitalkTheme.colors
+    val reminderConfig = uiState.preferences.reminderConfig
+
+    LaunchedEffect(uiState.feedbackMessage) {
+        if (uiState.feedbackMessage != null) {
+            delay(3200)
+            onClearFeedback()
+        }
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onToggleReminders(granted)
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) onExportCsvUri(uri)
+    }
+
+    val importCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImportCsvUri(uri)
+    }
+
+    fun handleRemindersToggle(enable: Boolean) {
+        if (!enable) {
+            onToggleReminders(false)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                onToggleReminders(true)
+            } else {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            onToggleReminders(true)
+        }
+    }
+
+    fun openTimePicker() {
+        TimePickerDialog(
+            context,
+            { _, hour, minute ->
+                val formatted = String.format(Locale.US, "%02d:%02d", hour, minute)
+                onAddReminderTime(formatted)
+            },
+            19,
+            0,
+            true
+        ).show()
+    }
+
+    val dayLabels = listOf(
+        1 to "L",
+        2 to "M",
+        3 to "X",
+        4 to "J",
+        5 to "V",
+        6 to "S",
+        7 to "D"
+    )
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            top = 12.dp,
+            bottom = 112.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        item(key = "settings_header") {
+            Text(
+                text = "Ajustes",
+                style = MaterialTheme.typography.headlineMedium,
+                color = colors.inkPrimary
+            )
+        }
+
+        // Feedback banner
+        item(key = "feedback_banner") {
+            AnimatedVisibility(visible = uiState.feedbackMessage != null) {
+                uiState.feedbackMessage?.let { msg ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlass(shape = RoundedCornerShape(16.dp), strong = true)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = PlatitalkIcons.Close,
+                            contentDescription = "Cerrar",
+                            tint = colors.inkSecondary,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clickable { onClearFeedback() }
+                        )
+                    }
+                }
+            }
+        }
+
+        // 1. Appearance (Liquid Glass)
+        item(key = "section_appearance") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionLabel("Apariencia · Liquid Glass")
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Text(
+                        text = "Tema",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SlidingSegmentedControl(
+                        options = AppThemeMode.entries,
+                        selected = uiState.preferences.themeMode,
+                        labelProvider = { it.label },
+                        onSelect = onThemeModeSelected
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "Intensidad de vidrio",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SlidingSegmentedControl(
+                        options = GlassIntensity.entries,
+                        selected = uiState.preferences.glassIntensity,
+                        labelProvider = { it.label },
+                        onSelect = onGlassIntensitySelected
+                    )
+                }
+            }
+        }
+
+        // 2. Recurring Monthly Subscriptions
+        item(key = "section_subscriptions") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionLabel("Suscripciones recurrentes")
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colors.primaryBg)
+                            .clickable { onOpenNewSubscription() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = PlatitalkIcons.Plus,
+                            contentDescription = "Nueva suscripción",
+                            tint = colors.primaryInk,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Nueva",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.primaryInk
+                        )
+                    }
+                }
+
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 6.dp)
+                ) {
+                    if (uiState.subscriptions.isEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Sin suscripciones automáticas",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.inkPrimary
+                            )
+                            Text(
+                                text = "Se registran automáticamente cada mes en el día elegido, 100% offline.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.inkSecondary
+                            )
+                        }
+                    } else {
+                        uiState.subscriptions.forEachIndexed { index, sub ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onEditSubscription(sub) }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = sub.description,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (sub.active) colors.inkPrimary else colors.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Día ${sub.dayOfMonth} de cada mes · ${Formatters.formatAmount(sub.amount)}",
+                                        style = MaterialTheme.typography.bodyMedium.tabularNumbers(),
+                                        color = colors.inkSecondary
+                                    )
+                                }
+                                Switch(
+                                    checked = sub.active,
+                                    onCheckedChange = { onToggleSubscriptionActive(sub, it) },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = colors.primaryInk,
+                                        checkedTrackColor = colors.primaryBg,
+                                        uncheckedThumbColor = colors.inkSecondary,
+                                        uncheckedTrackColor = colors.hairline
+                                    )
+                                )
+                            }
+                            if (index < uiState.subscriptions.lastIndex) {
+                                GlassHairlineHorizontal(modifier = Modifier.padding(horizontal = 16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Offline Reminders & Quick Reply
+        item(key = "section_reminders") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionLabel("Recordatorios locales")
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    SettingsSwitchRow(
+                        title = "Recordatorios diarios",
+                        subtitle = "Alertas locales sin conexión a internet",
+                        checked = reminderConfig.enabled,
+                        onCheckedChange = { handleRemindersToggle(it) }
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    GlassHairlineHorizontal()
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Editable time pills
+                    Text(
+                        text = "Horarios",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        reminderConfig.times.forEach { hhmm ->
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(colors.glassBgStrong)
+                                    .border(1.dp, colors.hairline, CircleShape)
+                                    .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = hhmm,
+                                    style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                                    color = colors.inkPrimary
+                                )
+                                Icon(
+                                    imageVector = PlatitalkIcons.Close,
+                                    contentDescription = "Quitar $hhmm",
+                                    tint = colors.inkSecondary,
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clickable { onRemoveReminderTime(hhmm) }
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .border(1.dp, colors.hairline, CircleShape)
+                                .clickable { openTimePicker() }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = PlatitalkIcons.Plus,
+                                contentDescription = "Añadir hora",
+                                tint = colors.inkPrimary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Hora",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.inkPrimary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Circular Day-of-week selector (L M X J V S D)
+                    Text(
+                        text = "Días activos",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        dayLabels.forEach { (dayNum, label) ->
+                            val selected = dayNum in reminderConfig.daysOfWeek
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(if (selected) colors.primaryBg else colors.glassBg)
+                                    .border(1.dp, if (selected) colors.primaryBg else colors.hairline, CircleShape)
+                                    .clickable { onToggleReminderDay(dayNum) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                    ),
+                                    color = if (selected) colors.primaryInk else colors.inkSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    GlassHairlineHorizontal()
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    SettingsSwitchRow(
+                        title = "Modo inteligente",
+                        subtitle = "Solo avisar si no hay registros hoy",
+                        checked = reminderConfig.smartModeOnlyIfNoEntriesToday,
+                        onCheckedChange = onToggleSmartMode
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    SettingsSwitchRow(
+                        title = "Respuesta rápida en notificación",
+                        subtitle = "Registra escribiendo desde la barra sin abrir la app",
+                        checked = reminderConfig.quickReplyEnabled,
+                        onCheckedChange = onToggleQuickReply
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, colors.hairline, CircleShape)
+                            .clickable { onSendTestNotification() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Probar notificación ahora",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkPrimary
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. CSV Export / Import via SAF (Local & Google Drive)
+        item(key = "section_csv") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionLabel("Respaldo CSV · Local y Google Drive")
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { exportCsvLauncher.launch(defaultExportFileName()) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = PlatitalkIcons.Upload,
+                                contentDescription = null,
+                                tint = colors.inkPrimary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Exportar CSV (UTF-8)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.inkPrimary
+                                )
+                                Text(
+                                    text = "Guarda en tu teléfono o en Google Drive",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.inkSecondary
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = PlatitalkIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = colors.inkSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    GlassHairlineHorizontal(modifier = Modifier.padding(horizontal = 16.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                importCsvLauncher.launch(
+                                    arrayOf(
+                                        "text/csv",
+                                        "text/comma-separated-values",
+                                        "text/plain",
+                                        "application/octet-stream"
+                                    )
+                                )
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = PlatitalkIcons.Download,
+                                contentDescription = null,
+                                tint = colors.inkPrimary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Importar CSV",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.inkPrimary
+                                )
+                                Text(
+                                    text = "Omite duplicados automáticamente y preserva emojis",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.inkSecondary
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = PlatitalkIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = colors.inkSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Minimalist footer
+        item(key = "about_footer") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Platitalk · 100% Offline",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.inkSecondary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+        color = PlatitalkTheme.colors.inkSecondary,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    )
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val colors = PlatitalkTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.inkPrimary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.inkSecondary
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.primaryInk,
+                checkedTrackColor = colors.primaryBg,
+                uncheckedThumbColor = colors.inkSecondary,
+                uncheckedTrackColor = colors.hairline
+            )
+        )
+    }
+}

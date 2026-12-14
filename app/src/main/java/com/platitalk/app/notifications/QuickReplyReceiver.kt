@@ -1,0 +1,100 @@
+package com.platitalk.app.notifications
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.RemoteInput
+import com.platitalk.app.domain.model.Subscription
+import com.platitalk.app.domain.model.TransactionType
+import com.platitalk.app.domain.nlp.SpanishNlpParser
+import com.platitalk.app.domain.repository.SubscriptionRepository
+import com.platitalk.app.domain.repository.TransactionRepository
+import com.platitalk.app.ui.theme.Formatters
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import javax.inject.Inject
+
+@AndroidEntryPoint
+class QuickReplyReceiver : BroadcastReceiver() {
+
+    @Inject lateinit var transactionRepository: TransactionRepository
+    @Inject lateinit var subscriptionRepository: SubscriptionRepository
+    @Inject lateinit var notificationHelper: NotificationHelper
+
+    companion object {
+        const val ACTION_QUICK_REPLY = "com.platitalk.app.ACTION_QUICK_REPLY"
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val replyText = RemoteInput.getResultsFromIntent(intent)
+            ?.getCharSequence(NotificationHelper.KEY_QUICK_REPLY_TEXT)
+            ?.toString()
+            ?.trim()
+            ?: return
+
+        if (replyText.isEmpty()) return
+
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val history = transactionRepository.getAllSnapshot()
+                val categories = history.map { it.category }.distinct()
+                val drafts = SpanishNlpParser.parse(
+                    input = replyText,
+                    history = history,
+                    existingCategories = categories
+                )
+
+                if (drafts.isEmpty()) {
+                    notificationHelper.showQuickReplyConfirmation(
+                        title = "No se detectó un monto",
+                        message = "Intenta escribir ej: «café 4000 y bus 3500»."
+                    )
+                    return@launch
+                }
+
+                val summaryParts = mutableListOf<String>()
+                for (draft in drafts) {
+                    var subId: Long? = null
+                    if (draft.isRecurring && draft.type == TransactionType.GASTO) {
+                        val day = draft.recurrenceDayOfMonth
+                            ?: runCatching { LocalDate.parse(draft.date).dayOfMonth }.getOrDefault(LocalDate.now().dayOfMonth)
+                        val monthKey = YearMonth.now().format(DateTimeFormatter.ofPattern("yyyy-MM"))
+                        subId = subscriptionRepository.insert(
+                            Subscription(
+                                description = draft.description,
+                                category = draft.category.ifBlank { "Suscripciones" },
+                                amount = draft.amount,
+                                currency = draft.currency,
+                                dayOfMonth = day.coerceIn(1, 31),
+                                billingTime = draft.time,
+                                lastRegisteredMonth = monthKey,
+                                active = true
+                            )
+                        )
+                    }
+                    transactionRepository.insert(draft.toTransaction(subscriptionId = subId))
+                    val formatted = if (draft.type == TransactionType.INGRESO) {
+                        Formatters.formatSignedIncome(draft.amount)
+                    } else {
+                        Formatters.formatSignedExpense(draft.amount)
+                    }
+                    summaryParts += "${draft.description} ($formatted)"
+                }
+
+                notificationHelper.showQuickReplyConfirmation(
+                    title = if (drafts.size == 1) "Movimiento registrado" else "${drafts.size} movimientos registrados",
+                    message = summaryParts.joinToString(" · ")
+                )
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+}

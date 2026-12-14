@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist Liquid Glass monochrome waveform + coin mark -->
+    <path
+        android:pathData="M54,32 L54,58"
+        android:strokeColor="#F4F4F6"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M43,40 L43,54"
+        android:strokeColor="#F4F4F6"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M65,40 L65,54"
+        android:strokeColor="#F4F4F6"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M36,52 C36,62 44,68 54,68 C64,68 72,62 72,52"
+        android:strokeColor="#9A9FA8"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,68 L54,76"
+        android:strokeColor="#9A9FA8"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round" />
+</vector>

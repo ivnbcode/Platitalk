@@ -1,0 +1,509 @@
+package com.platitalk.app.ui.screens.home
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.platitalk.app.domain.model.Transaction
+import com.platitalk.app.domain.model.TransactionFilter
+import com.platitalk.app.domain.model.TransactionType
+import com.platitalk.app.ui.components.GlassHairlineHorizontal
+import com.platitalk.app.ui.components.GlassHairlineVertical
+import com.platitalk.app.ui.components.LiquidGlassCard
+import com.platitalk.app.ui.components.SlidingSegmentedControl
+import com.platitalk.app.ui.theme.Formatters
+import com.platitalk.app.ui.theme.PlatitalkIcons
+import com.platitalk.app.ui.theme.PlatitalkTheme
+import com.platitalk.app.ui.theme.liquidGlass
+import com.platitalk.app.ui.theme.tabularNumbers
+import kotlinx.coroutines.delay
+
+@Composable
+fun HomeScreen(
+    uiState: HomeUiState,
+    onFilterSelected: (TransactionFilter) -> Unit,
+    onNlpInputChanged: (String) -> Unit,
+    onSubmitNlp: () -> Unit,
+    onTransactionClick: (Transaction) -> Unit,
+    onBellClick: () -> Unit,
+    onDismissBanner: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PlatitalkTheme.colors
+
+    LaunchedEffect(uiState.statusBanner) {
+        if (uiState.statusBanner != null) {
+            delay(2800)
+            onDismissBanner()
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            top = 12.dp,
+            bottom = 112.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Minimalist Header with Bell + active dot indicator
+        item(key = "header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Platitalk",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.inkPrimary
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .liquidGlass(shape = CircleShape, strong = false)
+                        .clickable { onBellClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = PlatitalkIcons.Bell,
+                        contentDescription = "Recordatorios",
+                        tint = colors.inkPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    if (uiState.remindersActive) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 8.dp, end = 8.dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(colors.income)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Exposed net balance directly on canvas (no heavy card)
+        item(key = "balance") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 2.dp),
+                horizontalAlignment = Alignment.Start
+            ) {
+                Text(
+                    text = "Balance neto",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.inkSecondary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = Formatters.formatAmount(uiState.netBalance, showPlus = false),
+                    style = MaterialTheme.typography.displayLarge.tabularNumbers(),
+                    color = if (uiState.netBalance > 0) colors.inkPrimary else colors.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        // Single Liquid Glass split capsule for Ingresos / Gastos separated by vertical hairline
+        item(key = "summary_capsule") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .liquidGlass(shape = RoundedCornerShape(22.dp), strong = false)
+                    .padding(vertical = 14.dp, horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = PlatitalkIcons.ArrowDownLeft,
+                            contentDescription = null,
+                            tint = colors.income,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Ingresos",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkSecondary
+                        )
+                    }
+                    Text(
+                        text = Formatters.formatSignedIncome(uiState.totalIncome),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).tabularNumbers(),
+                        color = colors.income,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                GlassHairlineVertical(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .height(34.dp)
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = PlatitalkIcons.ArrowUpRight,
+                            contentDescription = null,
+                            tint = colors.inkSecondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Gastos",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkSecondary
+                        )
+                    }
+                    Text(
+                        text = Formatters.formatSignedExpense(uiState.totalExpense),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).tabularNumbers(),
+                        color = colors.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        // Single pill bar for natural language input
+        item(key = "nlp_bar") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlass(shape = CircleShape, strong = false)
+                    .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    if (uiState.nlpInput.isEmpty()) {
+                        Text(
+                            text = "Escribe ej: café 4 mil y bus 3500…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    BasicTextField(
+                        value = uiState.nlpInput,
+                        onValueChange = onNlpInputChanged,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.inkPrimary),
+                        cursorBrush = SolidColor(colors.inkPrimary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { onSubmitNlp() }),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (uiState.nlpInput.isNotBlank()) colors.primaryBg
+                            else colors.hairline
+                        )
+                        .clickable(enabled = uiState.nlpInput.isNotBlank()) { onSubmitNlp() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = PlatitalkIcons.Send,
+                        contentDescription = "Registrar",
+                        tint = if (uiState.nlpInput.isNotBlank()) colors.primaryInk else colors.inkSecondary,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
+        }
+
+        // Subtle inline feedback banner
+        item(key = "status_banner") {
+            AnimatedVisibility(
+                visible = uiState.statusBanner != null,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                uiState.statusBanner?.let { msg ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlass(shape = RoundedCornerShape(16.dp), strong = true)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = PlatitalkIcons.Close,
+                            contentDescription = "Cerrar",
+                            tint = colors.inkSecondary,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clickable { onDismissBanner() }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Sliding segmented filter control
+        item(key = "filter_control") {
+            SlidingSegmentedControl(
+                options = TransactionFilter.entries,
+                selected = uiState.filter,
+                labelProvider = { it.label },
+                onSelect = onFilterSelected
+            )
+        }
+
+        // Empty state or day-grouped Liquid Glass cards
+        if (uiState.groupedTransactions.isEmpty()) {
+            item(key = "empty_state") {
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 32.dp, horizontal = 20.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = when (uiState.filter) {
+                                TransactionFilter.IGNORED -> "Sin movimientos ignorados"
+                                else -> "Sin movimientos registrados"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.inkPrimary
+                        )
+                        Text(
+                            text = "Dicta con el botón de micrófono o escribe arriba en lenguaje natural.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.inkSecondary
+                        )
+                    }
+                }
+            }
+        } else {
+            items(
+                items = uiState.groupedTransactions,
+                key = { it.date }
+            ) { group ->
+                DayGroupCard(
+                    group = group,
+                    onTransactionClick = onTransactionClick
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayGroupCard(
+    group: DayTransactionGroup,
+    onTransactionClick: (Transaction) -> Unit
+) {
+    val colors = PlatitalkTheme.colors
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Date header row above the day card
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = Formatters.formatDateHeader(group.date),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.inkSecondary
+            )
+            if (group.dayNet != 0L) {
+                Text(
+                    text = Formatters.formatAmount(group.dayNet, showPlus = true),
+                    style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                    color = if (group.dayNet > 0) colors.income else colors.inkSecondary
+                )
+            }
+        }
+
+        // Single Liquid Glass card per day with internal hairlines
+        LiquidGlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = PaddingValues(vertical = 4.dp)
+        ) {
+            group.transactions.forEachIndexed { index, tx ->
+                TransactionRow(
+                    transaction = tx,
+                    onClick = { onTransactionClick(tx) }
+                )
+                if (index < group.transactions.lastIndex) {
+                    GlassHairlineHorizontal(modifier = Modifier.padding(horizontal = 16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransactionRow(
+    transaction: Transaction,
+    onClick: () -> Unit
+) {
+    val colors = PlatitalkTheme.colors
+    val isIncome = transaction.type == TransactionType.INGRESO
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = transaction.description,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = if (transaction.ignored) colors.inkSecondary else colors.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (transaction.subscriptionId != null) {
+                    Icon(
+                        imageVector = PlatitalkIcons.Repeat,
+                        contentDescription = "Suscripción",
+                        tint = colors.inkSecondary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+                if (transaction.ignored) {
+                    Icon(
+                        imageVector = PlatitalkIcons.EyeOff,
+                        contentDescription = "Ignorado",
+                        tint = colors.inkSecondary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .border(0.75.dp, colors.hairline, CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = transaction.category,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.inkSecondary,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = transaction.time,
+                    style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                    color = colors.inkSecondary
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Text(
+            text = if (isIncome) {
+                Formatters.formatSignedIncome(transaction.amount)
+            } else {
+                Formatters.formatSignedExpense(transaction.amount)
+            },
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold).tabularNumbers(),
+            color = when {
+                transaction.ignored -> colors.inkSecondary
+                isIncome -> colors.income
+                else -> colors.inkPrimary
+            }
+        )
+    }
+}
