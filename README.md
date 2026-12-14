@@ -2,6 +2,11 @@
 
 Aplicación nativa de finanzas personales para Android (`com.platitalk.app`), **100% offline**, con estética **Liquid Glass minimalista** (*Porcelana* y *Grafito*), registro por voz y lenguaje natural en español, suscripciones mensuales automáticas, gráficos nativos en Jetpack Compose `Canvas`, recordatorios locales con respuesta rápida (`RemoteInput`) y respaldo CSV compatible con almacenamiento local y Google Drive (SAF).
 
+## Descargar APK
+
+- **[Descargar platitalk-v1.0.0.apk (1.5 MB · Android 8+)](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.0.0.apk)**
+- Archivo en el repositorio: [`releases/platitalk-v1.0.0.apk`](releases/platitalk-v1.0.0.apk)
+
 ## Stack Tecnológico
 
 - **Lenguaje / UI:** Kotlin 2.1, Jetpack Compose, Material 3 personalizado (sin Material You).
