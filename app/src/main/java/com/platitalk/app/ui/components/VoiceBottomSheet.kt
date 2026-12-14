@@ -1,9 +1,14 @@
 package com.platitalk.app.ui.components
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -48,6 +53,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,8 +76,12 @@ import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.tabularNumbers
+import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.util.Locale
 import kotlin.math.sin
+
+private const val MAX_INLINE_RETRIES = 2
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,16 +98,23 @@ fun VoiceBottomSheet(
 
     var transcript by remember { mutableStateOf("") }
     var isListening by remember { mutableStateOf(false) }
+    var isSpeechReady by remember { mutableStateOf(false) }
     var rmsLevel by remember { mutableFloatStateOf(0f) }
     var statusMessage by remember { mutableStateOf("Toca el micrófono para dictar en español") }
     var drafts by remember { mutableStateOf<List<ParsedTransactionDraft>>(emptyList()) }
+    var retryAttempt by remember { mutableIntStateOf(0) }
+    var showSystemFallbackButton by remember { mutableStateOf(false) }
 
-    val speechRecognizer = remember {
-        if (SpeechRecognizer.isRecognitionAvailable(context)) {
-            SpeechRecognizer.createSpeechRecognizer(context)
-        } else {
-            null
+    // Held in a ref so we always create SpeechRecognizer AFTER RECORD_AUDIO permission is granted
+    // and recreate it cleanly if the underlying service errors or disconnects.
+    val recognizerRef = remember { arrayOfNulls<SpeechRecognizer>(1) }
+
+    fun destroyRecognizer() {
+        runCatching {
+            recognizerRef[0]?.cancel()
+            recognizerRef[0]?.destroy()
         }
+        recognizerRef[0] = null
     }
 
     fun reparse(text: String) {
@@ -108,64 +125,103 @@ fun VoiceBottomSheet(
         )
     }
 
-    fun startListeningInternal() {
-        val recognizer = speechRecognizer
-        if (recognizer == null) {
-            statusMessage = "Dictado por voz no disponible en este dispositivo. Puedes escribir abajo."
-            return
-        }
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-CO")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "es")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+    fun buildSpeechIntent(
+        languageTag: String,
+        preferOffline: Boolean
+    ): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 3_000L)
+        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_000L)
+        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1_800L)
+        if (preferOffline) {
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        }
-        isListening = true
-        statusMessage = "Escuchando sin conexión…"
-        runCatching { recognizer.startListening(intent) }.onFailure {
-            isListening = false
-            statusMessage = "No se pudo iniciar el micrófono. Escribe tu registro abajo."
         }
     }
 
-    val audioPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            startListeningInternal()
+    val systemVoiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        isListening = false
+        isSpeechReady = false
+        rmsLevel = 0f
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                transcript = spoken
+                reparse(spoken)
+                statusMessage = if (drafts.isNotEmpty()) {
+                    "${drafts.size} movimiento(s) detectado(s)"
+                } else {
+                    "No se detectó un monto. Ajusta el texto."
+                }
+            } else {
+                statusMessage = "No se recibió texto del micrófono. Intenta de nuevo."
+            }
         } else {
-            statusMessage = "Permiso de micrófono denegado. Puedes escribir tu frase."
+            statusMessage = "Dictado cancelado. Toca el micrófono para reintentar."
         }
     }
 
-    fun triggerVoiceCapture() {
-        if (isListening) {
-            runCatching { speechRecognizer?.stopListening() }
+    fun launchSystemSpeechDialog(preferOffline: Boolean = true) {
+        destroyRecognizer()
+        val intent = buildSpeechIntent(
+            languageTag = preferredSpanishTag(),
+            preferOffline = preferOffline
+        ).apply {
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Dicta tu gasto o ingreso…")
+        }
+        runCatching {
+            systemVoiceLauncher.launch(intent)
+        }.onFailure {
             isListening = false
-            statusMessage = "Procesando…"
+            isSpeechReady = false
+            statusMessage = "Este dispositivo no tiene servicio de dictado por voz instalado. Escribe abajo."
+        }
+    }
+
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+
+    fun createAndStartInlineRecognizer(
+        attempt: Int,
+        languageTag: String,
+        preferOffline: Boolean,
+        preferOnDeviceEngine: Boolean = false
+    ) {
+        destroyRecognizer()
+
+        val recognizer = createBestSpeechRecognizer(context, preferOnDeviceEngine = preferOnDeviceEngine)
+        if (recognizer == null) {
+            showSystemFallbackButton = true
+            launchSystemSpeechDialog(preferOffline = preferOffline)
             return
         }
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            startListeningInternal()
-        } else {
-            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
 
-    DisposableEffect(speechRecognizer) {
-        val listener = object : RecognitionListener {
+        recognizerRef[0] = recognizer
+        retryAttempt = attempt
+
+        recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
                 isListening = true
-                statusMessage = "Escuchando…"
+                isSpeechReady = true
+                statusMessage = if (preferOffline) {
+                    "Escuchando… habla ahora"
+                } else {
+                    "Escuchando… habla ahora"
+                }
             }
 
-            override fun onBeginningOfSpeech() {}
+            override fun onBeginningOfSpeech() {
+                isListening = true
+                isSpeechReady = true
+                statusMessage = "Capturando voz…"
+            }
 
             override fun onRmsChanged(rmsdB: Float) {
                 rmsLevel = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
@@ -175,25 +231,91 @@ fun VoiceBottomSheet(
 
             override fun onEndOfSpeech() {
                 isListening = false
+                isSpeechReady = false
                 rmsLevel = 0f
+                statusMessage = "Procesando…"
             }
 
             override fun onError(error: Int) {
                 isListening = false
+                isSpeechReady = false
                 rmsLevel = 0f
+
+                // Recoverable offline/locale/client errors -> safely retry on Main Handler (never destroy synchronously inside callback)
+                val isRecoverable = error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ||
+                    error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                    error == SpeechRecognizer.ERROR_NETWORK ||
+                    error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ||
+                    error == SpeechRecognizer.ERROR_CLIENT ||
+                    error == SpeechRecognizer.ERROR_SERVER ||
+                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+
+                if (isRecoverable && attempt < MAX_INLINE_RETRIES) {
+                    when (attempt) {
+                        0 -> {
+                            statusMessage = "Reintentando reconocimiento en español…"
+                            mainHandler.postDelayed({
+                                createAndStartInlineRecognizer(
+                                    attempt = 1,
+                                    languageTag = "es-ES",
+                                    preferOffline = true,
+                                    preferOnDeviceEngine = true
+                                )
+                            }, 160L)
+                            return
+                        }
+                        1 -> {
+                            statusMessage = "Ajustando motor de voz…"
+                            mainHandler.postDelayed({
+                                createAndStartInlineRecognizer(
+                                    attempt = 2,
+                                    languageTag = preferredSpanishTag(),
+                                    preferOffline = false,
+                                    preferOnDeviceEngine = false
+                                )
+                            }, 160L)
+                            return
+                        }
+                    }
+                }
+
+                // If inline recognizer still cannot capture audio on this OEM ROM, surface system fallback
+                if (error == SpeechRecognizer.ERROR_AUDIO ||
+                    error == SpeechRecognizer.ERROR_CLIENT ||
+                    error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ||
+                    error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ||
+                    error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
+                ) {
+                    showSystemFallbackButton = true
+                }
+
                 statusMessage = when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH -> "No se entendió la frase. Intenta de nuevo o edita el texto."
-                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Tiempo agotado. Toca el micrófono para reintentar."
+                    SpeechRecognizer.ERROR_NO_MATCH ->
+                        "No se entendió la frase. Habla más cerca del micrófono o edita abajo."
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                        "No se escuchó voz. Toca el micrófono e intenta de nuevo."
+                    SpeechRecognizer.ERROR_AUDIO ->
+                        "No se pudo abrir el audio directo. Toca «Usar micrófono del sistema»."
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
+                        "El servicio de voz estaba ocupado. Toca el micrófono nuevamente."
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                        "Permiso de micrófono requerido. Verifícalo en los ajustes de la app."
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                        "Descarga el paquete de español offline en los ajustes de voz de Android o escribe abajo."
-                    else -> "Toca el micrófono para dictar o edita la frase manualmente."
+                        "Sin paquete offline de español. Descárgalo en Ajustes de Voz o usa «Usar micrófono del sistema»."
+                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+                        "Idioma español offline no descargado. Usa «Usar micrófono del sistema» o escribe abajo."
+                    else ->
+                        "No se pudo capturar audio (código $error). Prueba «Usar micrófono del sistema»."
                 }
             }
 
             override fun onResults(results: Bundle?) {
                 isListening = false
+                isSpeechReady = false
                 rmsLevel = 0f
-                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                val spoken = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull { !it.isNullOrBlank() }
                 if (!spoken.isNullOrBlank()) {
                     transcript = spoken
                     reparse(spoken)
@@ -202,11 +324,15 @@ fun VoiceBottomSheet(
                     } else {
                         "No se detectó un monto. Ajusta el texto."
                     }
+                } else {
+                    statusMessage = "No se entendió la frase. Intenta de nuevo."
                 }
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
-                val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                val partial = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull { !it.isNullOrBlank() }
                 if (!partial.isNullOrBlank()) {
                     transcript = partial
                     reparse(partial)
@@ -214,24 +340,80 @@ fun VoiceBottomSheet(
             }
 
             override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+
+        isListening = true
+        isSpeechReady = false
+        statusMessage = "Preparando micrófono…"
+
+        val intent = buildSpeechIntent(languageTag = languageTag, preferOffline = preferOffline)
+        runCatching {
+            recognizer.startListening(intent)
+        }.onFailure {
+            isListening = false
+            isSpeechReady = false
+            showSystemFallbackButton = true
+            launchSystemSpeechDialog(preferOffline = preferOffline)
         }
-        speechRecognizer?.setRecognitionListener(listener)
+    }
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            createAndStartInlineRecognizer(
+                attempt = 0,
+                languageTag = preferredSpanishTag(),
+                preferOffline = true
+            )
+        } else {
+            statusMessage = "Permiso de micrófono denegado. Puedes escribir tu frase abajo."
+        }
+    }
+
+    fun triggerVoiceCapture() {
+        if (isListening) {
+            runCatching { recognizerRef[0]?.stopListening() }
+            isListening = false
+            isSpeechReady = false
+            statusMessage = "Procesando…"
+            return
+        }
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            createAndStartInlineRecognizer(
+                attempt = 0,
+                languageTag = preferredSpanishTag(),
+                preferOffline = true
+            )
+        } else {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    DisposableEffect(Unit) {
         onDispose {
-            runCatching {
-                speechRecognizer?.cancel()
-                speechRecognizer?.destroy()
-            }
+            mainHandler.removeCallbacksAndMessages(null)
+            destroyRecognizer()
         }
     }
 
     LaunchedEffect(autoStartListening) {
         if (autoStartListening) {
+            // Brief settle delay so ModalBottomSheet finishes attaching before binding audio focus
+            delay(180)
             triggerVoiceCapture()
         }
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            destroyRecognizer()
+            onDismiss()
+        },
         sheetState = sheetState,
         containerColor = colors.glassBgStrong,
         contentColor = colors.inkPrimary,
@@ -262,7 +444,7 @@ fun VoiceBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Registro por voz",
                         style = MaterialTheme.typography.titleMedium,
@@ -274,6 +456,7 @@ fun VoiceBottomSheet(
                         color = colors.inkSecondary
                     )
                 }
+                Spacer(modifier = Modifier.width(12.dp))
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -294,12 +477,31 @@ fun VoiceBottomSheet(
 
             // Minimalist monochrome equalizer
             MonochromeEqualizer(
-                isListening = isListening,
+                isListening = isListening || isSpeechReady,
                 rmsLevel = rmsLevel,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(40.dp)
             )
+
+            // Fallback chip for devices whose OEM ROM blocks background SpeechRecognizer binding
+            if (showSystemFallbackButton || !isListening) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = "Usar micrófono del sistema",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkSecondary,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .border(0.75.dp, colors.hairline, CircleShape)
+                            .clickable { launchSystemSpeechDialog(preferOffline = true) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
 
             // Editable transcript pill
             Box(
@@ -353,9 +555,13 @@ fun VoiceBottomSheet(
                             },
                             onToggleRecurring = { enabled ->
                                 val day = draft.recurrenceDayOfMonth
-                                    ?: runCatching { LocalDate.parse(draft.date).dayOfMonth }.getOrDefault(LocalDate.now().dayOfMonth)
+                                    ?: runCatching { LocalDate.parse(draft.date).dayOfMonth }
+                                        .getOrDefault(LocalDate.now().dayOfMonth)
                                 drafts = drafts.toMutableList().also {
-                                    it[index] = draft.copy(isRecurring = enabled, recurrenceDayOfMonth = if (enabled) day else null)
+                                    it[index] = draft.copy(
+                                        isRecurring = enabled,
+                                        recurrenceDayOfMonth = if (enabled) day else null
+                                    )
                                 }
                             },
                             onRemove = {
@@ -381,7 +587,10 @@ fun VoiceBottomSheet(
                         .clip(CircleShape)
                         .background(colors.glassBg)
                         .border(1.dp, colors.hairline, CircleShape)
-                        .clickable { onDismiss() },
+                        .clickable {
+                            destroyRecognizer()
+                            onDismiss()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -401,6 +610,7 @@ fun VoiceBottomSheet(
                             else colors.primaryBg.copy(alpha = 0.3f)
                         )
                         .clickable(enabled = drafts.isNotEmpty()) {
+                            destroyRecognizer()
                             onConfirmDrafts(drafts)
                         },
                     contentAlignment = Alignment.Center
@@ -414,6 +624,38 @@ fun VoiceBottomSheet(
             }
         }
     }
+}
+
+private fun preferredSpanishTag(): String {
+    val defaultLocale = Locale.getDefault()
+    return if (defaultLocale.language.equals("es", ignoreCase = true)) {
+        defaultLocale.toLanguageTag()
+    } else {
+        "es-CO"
+    }
+}
+
+private fun createBestSpeechRecognizer(
+    context: Context,
+    preferOnDeviceEngine: Boolean = false
+): SpeechRecognizer? {
+    val appCtx = context.applicationContext
+    if (preferOnDeviceEngine &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        SpeechRecognizer.isOnDeviceRecognitionAvailable(appCtx)
+    ) {
+        val onDevice = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(appCtx) }.getOrNull()
+        if (onDevice != null) return onDevice
+    }
+    if (SpeechRecognizer.isRecognitionAvailable(appCtx)) {
+        return runCatching { SpeechRecognizer.createSpeechRecognizer(appCtx) }.getOrNull()
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        SpeechRecognizer.isOnDeviceRecognitionAvailable(appCtx)
+    ) {
+        return runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(appCtx) }.getOrNull()
+    }
+    return null
 }
 
 @Composable
