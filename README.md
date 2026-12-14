@@ -1,34 +1,71 @@
 # Platitalk
 
-Aplicación nativa de finanzas personales para Android (`com.platitalk.app`), **100% offline**, con estética **Liquid Glass minimalista** (*Porcelana* y *Grafito*), registro por voz y lenguaje natural en español, suscripciones mensuales automáticas, gráficos nativos en Jetpack Compose `Canvas`, recordatorios locales con respuesta rápida (`RemoteInput`) y respaldo CSV compatible con almacenamiento local y Google Drive (SAF).
+**Platitalk** es una app para Android diseñada para llevar el control de tus ingresos y gastos del día a día sin complicaciones, **sin internet** y sin cuentas ni registros obligatorios.
 
-## Descargar APK
+Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy me gasté 2000 en transporte y un almuerzo de 15 mil"*— y la app entiende, separa y organiza tus movimientos automáticamente.
 
-- **[Descargar platitalk-v1.0.0.apk (1.5 MB · Android 8+)](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.0.0.apk)**
-- Archivo en el repositorio: [`releases/platitalk-v1.0.0.apk`](releases/platitalk-v1.0.0.apk)
+## Descargar Platitalk
 
-## Stack Tecnológico
+[Descargar Platitalk para Android (APK · v1.0.0)](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.0.0.apk)
 
-- **Lenguaje / UI:** Kotlin 2.1, Jetpack Compose, Material 3 personalizado (sin Material You).
-- **Liquid Glass:** `dev.chrisbanes.haze:haze` (blur real `RenderEffect` en Android 12+ y fallback translúcido en Android 8–11) con 3 intensidades configurables (*Sutil*, *Equilibrado*, *Intenso*).
-- **Persistencia:** Room (`platitalk.db`) + Jetpack DataStore.
-- **Inyección de Dependencias:** Hilt + `HiltWorker`.
-- **Automatización Offline:** `WorkManager` (`SubscriptionWorker`) y `AlarmManager` + `BroadcastReceiver` (`ReminderReceiver`, `QuickReplyReceiver`, `BootReceiver`).
-- **Voz y NLP Offline:** `SpeechRecognizer` (`EXTRA_PREFER_OFFLINE = true`) + motor determinístico en Kotlin (`SpanishNlpParser`, `AmountParser`, `CategoryClassifier`).
-- **CSV / Drive:** Storage Access Framework (`CreateDocument("text/csv")` y `OpenDocument()`) en UTF-8 con BOM (`platitalk-YYYY-MM-DD-HHmm.csv`).
+> Compatible con Android 8 o superior. Tus datos se quedan únicamente en tu teléfono.
 
-## Compilación y Pruebas
+---
 
-```bash
-# Ejecutar todas las pruebas unitarias (NLP, suscripciones, CSV, gráficos y repositorio/entidades)
-./gradlew testDebugUnitTest
+## Vista previa
 
-# Compilar APK único optimizado con R8 y shrinkResources
-./gradlew assembleRelease
-```
+<!-- Próximamente: capturas de pantalla o GIF de Platitalk -->
+*Próximamente aquí verás capturas y un GIF de la app en funcionamiento.*
 
-El APK generado se guarda en:
-`app/build/outputs/apk/release/app-release.apk` (~1.5 MB).
+---
 
-Para firmar con tu propio keystore de release, define las variables de entorno:
-`PLATITALK_KEYSTORE_PATH`, `PLATITALK_KEYSTORE_PASSWORD`, `PLATITALK_KEY_ALIAS` y `PLATITALK_KEY_PASSWORD`.
+## ¿Para qué sirve?
+
+- **Anotar gastos e ingresos en segundos:** dicta con tu voz o escribe frases naturales y registra varios movimientos de una sola vez.
+- **No olvidar tus pagos mensuales:** configura suscripciones (como internet, plataformas o gimnasio) para que se registren solas cada mes en el día que elijas.
+- **Entender en qué se va tu plata:** revisa tu balance, gráficos interactivos por categoría, comparativa diaria, evolución de tu saldo y tus mayores gastos.
+- **Recibir recordatorios útiles:** activa avisos en los horarios que prefieras y registra gastos directamente desde la notificación, sin siquiera abrir la app.
+- **Hacer copias de seguridad fáciles:** exporta o importa tu historial en CSV en tu celular o en Google Drive cuando quieras.
+
+---
+
+## ¿Cómo se usa?
+
+### 1. Registra hablando o escribiendo
+- Toca el botón del **micrófono** abajo a la derecha para dictar, o usa la **barra de texto** en la pantalla de Inicio.
+- Puedes usar expresiones cotidianas como:
+  - *"hoy me gasté 2000 en transporte y un almuerzo de 15 mil"*
+  - *"ayer pagué gasolina 16.000"*
+  - *"recibí subsidio 117 mil"*
+  - *"suscripción de torbox de 10595 todos los 12"*
+- Toca cualquier movimiento guardado para editarlo, cambiar su categoría (incluso usando emojis como `🍞`), ignorarlo del balance o eliminarlo.
+
+### 2. Revisa tus gráficos
+- Entra a la pestaña **Gráficos** para ver tu promedio diario, el mayor movimiento, tu categoría principal y el balance del período.
+- Filtra por **Todo**, **3 días** o **Hoy**, y toca cualquier parte del gráfico para ver el detalle de esos movimientos.
+
+### 3. Configura a tu gusto en Ajustes
+- **Tema y estilo:** elige entre **Porcelana** (claro) o **Grafito** (oscuro) y ajusta la intensidad del efecto de vidrio (*Sutil*, *Equilibrado* o *Intenso*).
+- **Suscripciones recurrentes:** crea, edita o pausa cobros mensuales automáticos.
+- **Recordatorios:** elige tus horarios y días activos, activa el modo inteligente (*solo avisar si no has registrado nada hoy*) y usa la respuesta rápida desde la notificación.
+
+---
+
+## Plantilla CSV para cargar tus registros
+
+Si ya tienes tus gastos en Excel o Google Sheets, puedes descargar esta plantilla lista para llenar y subirla directamente a la app:
+
+[Descargar plantilla CSV de ejemplo](https://github.com/ivnbcode/Platitalk/raw/main/templates/platitalk-plantilla.csv)
+
+### ¿Cómo llenarla e importarla?
+1. Abre la plantilla en **Excel** o **Google Sheets** y reemplaza las filas de ejemplo por tus propios movimientos (conserva la primera fila con los títulos).
+   - **Fecha:** formato `AAAA-MM-DD` (ejemplo: `2026-12-13`).
+   - **Hora:** formato 24 horas `HH:mm` (ejemplo: `14:30`).
+   - **Tipo:** `Gasto` o `Ingreso`.
+   - **Descripción:** el nombre del movimiento (ejemplo: `Almuerzo`).
+   - **Categoría:** texto o emoji (ejemplo: `Comida`, `Transporte`, `🍞`).
+   - **Monto:** valor numérico sin puntos ni símbolos (ejemplo: `15000`).
+   - **Moneda:** por ejemplo `COP`.
+   - **Ignorado:** déjalo vacío normalmente, o escribe `Sí` si quieres guardarlo sin que sume o reste al balance ni a los gráficos.
+2. Guarda el archivo en formato **CSV (UTF-8)**.
+3. En Platitalk ve a **Ajustes → Importar CSV** y selecciona el archivo desde tu teléfono o desde **Google Drive**. La app evita duplicados automáticamente.
