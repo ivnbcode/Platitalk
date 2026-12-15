@@ -14,8 +14,20 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
 
 ## Vista previa
 
-<!-- Próximamente: capturas de pantalla o GIF de Platitalk -->
-*Próximamente aquí verás capturas y un GIF de la app en funcionamiento.*
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/inicio-voz-porcelana.jpg" alt="Inicio y registro por voz en modo Porcelana" width="260" />
+      <br />
+      <sub><b>Inicio y voz</b> · Modo Porcelana</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/ajustes-grafito.jpg" alt="Ajustes en modo Grafito" width="260" />
+      <br />
+      <sub><b>Ajustes y recordatorios</b> · Modo Grafito</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
