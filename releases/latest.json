@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.2.1",
-  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.2.1.apk",
-  "changelog": "Ajustes movidos a la esquina superior derecha a pantalla completa y nuevo botón Buscar en el dock inferior para encontrar movimientos por texto, categoría, monto o fecha."
+  "versionCode": 7,
+  "versionName": "1.3.0",
+  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.3.0.apk",
+  "changelog": "Corrección de montos hablados complejos (ej. 'un millón quinientos mil'), evaluación de múltiples hipótesis de voz y nuevo clasificador híbrido offline con aprendizaje ponderado y tolerancia a errores de dictado."
 }

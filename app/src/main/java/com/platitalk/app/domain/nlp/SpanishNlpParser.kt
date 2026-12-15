@@ -196,6 +196,49 @@ object SpanishNlpParser {
         return drafts
     }
 
+    /**
+     * Evaluates N-best alternatives returned by Android SpeechRecognizer (EXTRA_MAX_RESULTS)
+     * and picks the transcript that yields the cleanest, most plausible financial parse.
+     */
+    fun pickBestVoiceTranscript(
+        candidates: List<String>,
+        now: LocalDateTime = LocalDateTime.now(),
+        history: List<Transaction> = emptyList(),
+        existingCategories: List<String> = emptyList()
+    ): Pair<String, List<ParsedTransactionDraft>> {
+        val cleanCandidates = candidates.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (cleanCandidates.isEmpty()) return "" to emptyList()
+
+        var bestTranscript = cleanCandidates.first()
+        var bestDrafts = parse(bestTranscript, now, history, existingCategories)
+        var bestScore = scoreParse(bestDrafts, rankIndex = 0)
+
+        for (index in 1 until cleanCandidates.size) {
+            val candidate = cleanCandidates[index]
+            val parsed = parse(candidate, now, history, existingCategories)
+            val score = scoreParse(parsed, rankIndex = index)
+            if (score > bestScore) {
+                bestScore = score
+                bestTranscript = candidate
+                bestDrafts = parsed
+            }
+        }
+
+        return bestTranscript to bestDrafts
+    }
+
+    private fun scoreParse(drafts: List<ParsedTransactionDraft>, rankIndex: Int): Double {
+        if (drafts.isEmpty()) return -10.0 - rankIndex
+        var score = 10.0 - (rankIndex * 1.2) // Respect STT top-rank confidence as tie-breaker
+        for (draft in drafts) {
+            // Reward realistic personal-finance amounts (penalize absurd billion-peso STT glitches)
+            if (draft.amount in 100L..500_000_000L) score += 6.0 else score -= 8.0
+            if (draft.category != "General" && draft.category != "Ingresos") score += 2.5
+            if (draft.description.length >= 3 && !draft.description.all { it.isDigit() }) score += 2.0
+        }
+        return score
+    }
+
     private fun extractDateAndTime(
         text: String,
         now: LocalDateTime,

@@ -134,7 +134,7 @@ fun VoiceBottomSheet(
         putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
         putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 3_000L)
         putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_000L)
         putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1_800L)
@@ -150,14 +150,19 @@ fun VoiceBottomSheet(
         isSpeechReady = false
         rmsLevel = 0f
         if (result.resultCode == Activity.RESULT_OK) {
-            val spoken = result.data
+            val candidates = result.data
                 ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()
-            if (!spoken.isNullOrBlank()) {
-                transcript = spoken
-                reparse(spoken)
-                statusMessage = if (drafts.isNotEmpty()) {
-                    "${drafts.size} movimiento(s) detectado(s)"
+                .orEmpty()
+            val (bestText, parsedDrafts) = SpanishNlpParser.pickBestVoiceTranscript(
+                candidates = candidates,
+                history = history,
+                existingCategories = existingCategories
+            )
+            if (bestText.isNotBlank()) {
+                transcript = bestText
+                drafts = parsedDrafts
+                statusMessage = if (parsedDrafts.isNotEmpty()) {
+                    "${parsedDrafts.size} movimiento(s) detectado(s)"
                 } else {
                     "No se detectó un monto. Ajusta el texto."
                 }
@@ -313,14 +318,19 @@ fun VoiceBottomSheet(
                 isListening = false
                 isSpeechReady = false
                 rmsLevel = 0f
-                val spoken = results
+                val candidates = results
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull { !it.isNullOrBlank() }
-                if (!spoken.isNullOrBlank()) {
-                    transcript = spoken
-                    reparse(spoken)
-                    statusMessage = if (drafts.isNotEmpty()) {
-                        "${drafts.size} movimiento(s) detectado(s)"
+                    .orEmpty()
+                val (bestText, parsedDrafts) = SpanishNlpParser.pickBestVoiceTranscript(
+                    candidates = candidates,
+                    history = history,
+                    existingCategories = existingCategories
+                )
+                if (bestText.isNotBlank()) {
+                    transcript = bestText
+                    drafts = parsedDrafts
+                    statusMessage = if (parsedDrafts.isNotEmpty()) {
+                        "${parsedDrafts.size} movimiento(s) detectado(s)"
                     } else {
                         "No se detectó un monto. Ajusta el texto."
                     }
