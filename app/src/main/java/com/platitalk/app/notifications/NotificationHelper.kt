@@ -26,10 +26,13 @@ class NotificationHelper @Inject constructor(
     companion object {
         const val CHANNEL_REMINDERS = "platitalk_reminders"
         const val CHANNEL_SUBSCRIPTIONS = "platitalk_subscriptions"
+        const val CHANNEL_UPDATES = "platitalk_updates"
         const val NOTIFICATION_ID_REMINDER = 4101
         const val NOTIFICATION_ID_SUBSCRIPTION_BASE = 4200
+        const val NOTIFICATION_ID_UPDATE = 4301
         const val KEY_QUICK_REPLY_TEXT = "key_quick_reply_text"
         const val EXTRA_OPEN_VOICE = "extra_open_voice"
+        const val EXTRA_OPEN_UPDATE = "extra_open_update"
     }
 
     fun ensureChannels() {
@@ -51,8 +54,17 @@ class NotificationHelper @Inject constructor(
             description = "Confirmaciones de suscripciones mensuales registradas"
         }
 
+        val updateChannel = NotificationChannel(
+            CHANNEL_UPDATES,
+            "Actualizaciones de Platitalk",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Avisos cuando haya una nueva versión disponible para descargar"
+        }
+
         manager.createNotificationChannel(reminderChannel)
         manager.createNotificationChannel(subChannel)
+        manager.createNotificationChannel(updateChannel)
     }
 
     fun showDailyReminderNotification(quickReplyEnabled: Boolean) {
@@ -181,6 +193,33 @@ class NotificationHelper @Inject constructor(
 
         val id = NOTIFICATION_ID_SUBSCRIPTION_BASE + (description.hashCode() and 0xFF)
         NotificationManagerCompat.from(context).notify(id, notification)
+    }
+
+    fun showUpdateAvailableNotification(versionName: String, changelog: String) {
+        if (!canPostNotifications()) return
+        ensureChannels()
+
+        val openUpdateIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_OPEN_UPDATE, true)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            105,
+            openUpdateIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Nueva versión disponible: Platitalk v$versionName")
+            .setContentText(changelog)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(changelog))
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_UPDATE, notification)
     }
 
     fun dismissReminderNotification() {

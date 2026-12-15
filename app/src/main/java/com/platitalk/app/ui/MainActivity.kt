@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.platitalk.app.data.local.PreferencesDataStore
@@ -34,6 +35,8 @@ import com.platitalk.app.ui.components.EditTransactionSheet
 import com.platitalk.app.ui.components.FloatingPillDock
 import com.platitalk.app.ui.components.PlatitalkTab
 import com.platitalk.app.ui.components.SubscriptionSheet
+import com.platitalk.app.ui.components.UpdateBottomSheet
+import com.platitalk.app.ui.components.UpdateViewModel
 import com.platitalk.app.ui.components.VoiceBottomSheet
 import com.platitalk.app.ui.screens.charts.ChartsScreen
 import com.platitalk.app.ui.screens.charts.ChartsViewModel
@@ -54,6 +57,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var preferencesDataStore: PreferencesDataStore
 
     private val openVoiceSignal = mutableStateOf(false)
+    private val openUpdateSignal = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,7 +90,9 @@ class MainActivity : ComponentActivity() {
             ) {
                 PlatitalkRoot(
                     openVoiceFromIntent = openVoiceSignal.value,
-                    onConsumeOpenVoiceIntent = { openVoiceSignal.value = false }
+                    onConsumeOpenVoiceIntent = { openVoiceSignal.value = false },
+                    openUpdateFromIntent = openUpdateSignal.value,
+                    onConsumeOpenUpdateIntent = { openUpdateSignal.value = false }
                 )
             }
         }
@@ -102,6 +108,10 @@ class MainActivity : ComponentActivity() {
             openVoiceSignal.value = true
             intent.removeExtra(NotificationHelper.EXTRA_OPEN_VOICE)
         }
+        if (intent?.getBooleanExtra(NotificationHelper.EXTRA_OPEN_UPDATE, false) == true) {
+            openUpdateSignal.value = true
+            intent.removeExtra(NotificationHelper.EXTRA_OPEN_UPDATE)
+        }
     }
 }
 
@@ -109,13 +119,18 @@ class MainActivity : ComponentActivity() {
 private fun PlatitalkRoot(
     openVoiceFromIntent: Boolean,
     onConsumeOpenVoiceIntent: () -> Unit,
+    openUpdateFromIntent: Boolean,
+    onConsumeOpenUpdateIntent: () -> Unit,
     homeViewModel: HomeViewModel = hiltViewModel(),
     chartsViewModel: ChartsViewModel = hiltViewModel(),
-    settingsViewModel: SettingsViewModel = hiltViewModel()
+    settingsViewModel: SettingsViewModel = hiltViewModel(),
+    updateViewModel: UpdateViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
     val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val chartsState by chartsViewModel.uiState.collectAsStateWithLifecycle()
     val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableStateOf(PlatitalkTab.HOME) }
     var showVoiceSheet by remember { mutableStateOf(false) }
@@ -128,6 +143,13 @@ private fun PlatitalkRoot(
             selectedTab = PlatitalkTab.HOME
             showVoiceSheet = true
             onConsumeOpenVoiceIntent()
+        }
+    }
+
+    LaunchedEffect(openUpdateFromIntent) {
+        if (openUpdateFromIntent) {
+            updateViewModel.checkSilently(openSheetIfAvailable = true)
+            onConsumeOpenUpdateIntent()
         }
     }
 
@@ -158,12 +180,15 @@ private fun PlatitalkRoot(
                     when (tab) {
                         PlatitalkTab.HOME -> HomeScreen(
                             uiState = homeState,
+                            updateState = updateState,
                             onFilterSelected = homeViewModel::onFilterSelected,
                             onNlpInputChanged = homeViewModel::onNlpInputChanged,
                             onSubmitNlp = homeViewModel::submitNaturalLanguageInput,
                             onTransactionClick = { editingTransaction = it },
                             onBellClick = { selectedTab = PlatitalkTab.SETTINGS },
-                            onDismissBanner = homeViewModel::clearStatusBanner
+                            onDismissBanner = homeViewModel::clearStatusBanner,
+                            onOpenUpdateSheet = updateViewModel::openUpdateSheet,
+                            onDismissUpdateBanner = updateViewModel::dismissBanner
                         )
 
                         PlatitalkTab.CHARTS -> ChartsScreen(
@@ -178,6 +203,7 @@ private fun PlatitalkRoot(
 
                         PlatitalkTab.SETTINGS -> SettingsScreen(
                             uiState = settingsState,
+                            updateState = updateState,
                             onThemeModeSelected = settingsViewModel::setThemeMode,
                             onGlassIntensitySelected = settingsViewModel::setGlassIntensity,
                             onToggleReminders = settingsViewModel::toggleRemindersEnabled,
@@ -193,7 +219,8 @@ private fun PlatitalkRoot(
                             onExportCsvUri = settingsViewModel::exportCsvToUri,
                             onImportCsvUri = settingsViewModel::importCsvFromUri,
                             defaultExportFileName = settingsViewModel::defaultExportFileName,
-                            onClearFeedback = settingsViewModel::clearFeedback
+                            onClearFeedback = settingsViewModel::clearFeedback,
+                            onCheckForUpdate = updateViewModel::checkManually
                         )
                     }
                 }
@@ -258,6 +285,16 @@ private fun PlatitalkRoot(
                         editingSubscription = null
                     }
                 }
+            )
+        }
+
+        // In-app Update bottom sheet
+        if (updateState.showSheet && updateState.activeUpdateInfo != null) {
+            UpdateBottomSheet(
+                updateState = updateState,
+                onDismiss = updateViewModel::dismissSheet,
+                onStartDownload = { updateViewModel.startDownload(context) },
+                onInstallNow = { updateViewModel.installReadyApk(context) }
             )
         }
     }

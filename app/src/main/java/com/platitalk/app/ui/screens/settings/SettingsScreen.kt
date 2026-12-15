@@ -50,6 +50,8 @@ import com.platitalk.app.domain.model.Subscription
 import com.platitalk.app.ui.components.GlassHairlineHorizontal
 import com.platitalk.app.ui.components.LiquidGlassCard
 import com.platitalk.app.ui.components.SlidingSegmentedControl
+import com.platitalk.app.ui.components.UpdateStatus
+import com.platitalk.app.ui.components.UpdateUiState
 import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
@@ -62,6 +64,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,
+    updateState: UpdateUiState,
     onThemeModeSelected: (AppThemeMode) -> Unit,
     onGlassIntensitySelected: (GlassIntensity) -> Unit,
     onToggleReminders: (Boolean) -> Unit,
@@ -78,6 +81,7 @@ fun SettingsScreen(
     onImportCsvUri: (Uri) -> Unit,
     defaultExportFileName: () -> String,
     onClearFeedback: () -> Unit,
+    onCheckForUpdate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -598,6 +602,84 @@ fun SettingsScreen(
             }
         }
 
+        // 5. In-app Updates
+        item(key = "section_updates") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionLabel("Actualizaciones")
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    val info = updateState.activeUpdateInfo
+                    val subtitle = when (val st = updateState.status) {
+                        is UpdateStatus.Checking -> "Buscando nueva versión…"
+                        is UpdateStatus.Available -> "Nueva versión v${st.info.versionName} disponible"
+                        is UpdateStatus.Downloading -> "Descargando v${st.info.versionName}…"
+                        is UpdateStatus.ReadyToInstall -> "v${st.info.versionName} lista para instalar"
+                        else -> updateState.manualStatusMessage ?: "Versión instalada v${updateState.currentVersionName}"
+                    }
+                    val buttonLabel = when (updateState.status) {
+                        is UpdateStatus.Checking -> "Buscando…"
+                        is UpdateStatus.Available -> "Actualizar a v${info?.versionName}"
+                        is UpdateStatus.Downloading -> "Ver descarga"
+                        is UpdateStatus.ReadyToInstall -> "Instalar ahora"
+                        else -> "Buscar actualizaciones"
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Platitalk v${updateState.currentVersionName}",
+                                style = MaterialTheme.typography.titleSmall.tabularNumbers(),
+                                color = colors.inkPrimary
+                            )
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (info != null) colors.income else colors.inkSecondary
+                            )
+                        }
+                        if (info != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.income)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .clip(CircleShape)
+                            .background(if (info != null) colors.primaryBg else colors.glassBg)
+                            .border(1.dp, if (info != null) colors.primaryBg else colors.hairline, CircleShape)
+                            .clickable(enabled = updateState.status !is UpdateStatus.Checking) {
+                                onCheckForUpdate()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = buttonLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (info != null) colors.primaryInk else colors.inkPrimary
+                        )
+                    }
+                }
+            }
+        }
+
         // Minimalist footer
         item(key = "about_footer") {
             Column(
@@ -607,7 +689,7 @@ fun SettingsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Platitalk · 100% Offline",
+                    text = "Platitalk v${updateState.currentVersionName} · Offline-first",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.inkSecondary
                 )

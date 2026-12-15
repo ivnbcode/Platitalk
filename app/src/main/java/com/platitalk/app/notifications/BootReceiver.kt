@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.platitalk.app.data.local.PreferencesDataStore
 import com.platitalk.app.workers.SubscriptionWorker
+import com.platitalk.app.workers.UpdateCheckWorker
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,7 @@ class BootReceiver : BroadcastReceiver() {
                 val prefs = preferencesDataStore.getSnapshot()
                 reminderScheduler.rescheduleAll(prefs.reminderConfig)
                 SubscriptionWorker.schedulePeriodic(context)
+                UpdateCheckWorker.schedulePeriodic(context)
             } finally {
                 pendingResult.finish()
             }

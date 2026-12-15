@@ -47,6 +47,8 @@ import com.platitalk.app.ui.components.GlassHairlineHorizontal
 import com.platitalk.app.ui.components.GlassHairlineVertical
 import com.platitalk.app.ui.components.LiquidGlassCard
 import com.platitalk.app.ui.components.SlidingSegmentedControl
+import com.platitalk.app.ui.components.UpdateAvailableBanner
+import com.platitalk.app.ui.components.UpdateUiState
 import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
@@ -57,12 +59,15 @@ import kotlinx.coroutines.delay
 @Composable
 fun HomeScreen(
     uiState: HomeUiState,
+    updateState: UpdateUiState,
     onFilterSelected: (TransactionFilter) -> Unit,
     onNlpInputChanged: (String) -> Unit,
     onSubmitNlp: () -> Unit,
     onTransactionClick: (Transaction) -> Unit,
     onBellClick: () -> Unit,
     onDismissBanner: () -> Unit,
+    onOpenUpdateSheet: () -> Unit,
+    onDismissUpdateBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
@@ -123,6 +128,17 @@ fun HomeScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // In-app update notification banner (only shown when a newer release exists)
+        if (updateState.shouldShowBanner) {
+            item(key = "update_banner") {
+                UpdateAvailableBanner(
+                    updateState = updateState,
+                    onOpenSheet = onOpenUpdateSheet,
+                    onDismiss = onDismissUpdateBanner
+                )
             }
         }
 

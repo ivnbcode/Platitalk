@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.platitalk.app.notifications.NotificationHelper
 import com.platitalk.app.workers.SubscriptionWorker
+import com.platitalk.app.workers.UpdateCheckWorker
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -23,5 +24,6 @@ class PlatitalkApp : Application(), Configuration.Provider {
         super.onCreate()
         notificationHelper.ensureChannels()
         SubscriptionWorker.schedulePeriodic(this)
+        UpdateCheckWorker.schedulePeriodic(this)
     }
 }
