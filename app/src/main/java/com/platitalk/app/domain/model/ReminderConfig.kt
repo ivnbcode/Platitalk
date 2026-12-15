@@ -1,14 +1,21 @@
 package com.platitalk.app.domain.model
 
 enum class AppThemeMode(val label: String) {
+    SISTEMA("Sistema"),
     PORCELANA("Porcelana"),
     GRAFITO("Grafito")
 }
 
-enum class GlassIntensity(val label: String, val blurDp: Float, val lightAlpha: Float, val darkAlpha: Float) {
-    SUTIL("Sutil", 14f, 0.44f, 0.42f),
-    EQUILIBRADO("Equilibrado", 28f, 0.58f, 0.56f),
-    INTENSO("Intenso", 40f, 0.72f, 0.72f)
+enum class GlassIntensity(
+    val label: String,
+    val blurDp: Float,
+    val lightAlpha: Float,
+    val darkAlpha: Float,
+    val specularStrength: Float
+) {
+    SUTIL("Sutil", 16f, 0.36f, 0.34f, 0.72f),
+    EQUILIBRADO("Equilibrado", 26f, 0.48f, 0.46f, 0.92f),
+    INTENSO("Intenso", 38f, 0.62f, 0.62f, 1.0f)
 }
 
 /**
@@ -23,7 +30,7 @@ data class ReminderConfig(
 )
 
 data class UserPreferences(
-    val themeMode: AppThemeMode = AppThemeMode.PORCELANA,
+    val themeMode: AppThemeMode = AppThemeMode.SISTEMA,
     val glassIntensity: GlassIntensity = GlassIntensity.EQUILIBRADO,
     val reminderConfig: ReminderConfig = ReminderConfig()
 )

@@ -1,5 +1,6 @@
 package com.platitalk.app.ui.screens.charts
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.platitalk.app.domain.model.CategoryBreakdown
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import javax.inject.Inject
 
+@Immutable
 data class ChartsUiState(
     val period: ChartPeriod = ChartPeriod.ALL,
     val focus: ChartFocus = ChartFocus.EXPENSES,

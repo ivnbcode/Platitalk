@@ -2,6 +2,7 @@ package com.platitalk.app.ui.screens.settings
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.platitalk.app.data.csv.CsvExporter
@@ -28,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+@Immutable
 data class SettingsUiState(
     val preferences: UserPreferences = UserPreferences(),
     val subscriptions: List<Subscription> = emptyList(),

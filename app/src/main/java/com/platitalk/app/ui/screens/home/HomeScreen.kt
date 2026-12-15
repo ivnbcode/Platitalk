@@ -106,8 +106,8 @@ fun HomeScreen(
 
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .liquidGlass(shape = CircleShape, strong = false)
+                        .size(40.dp)
+                        .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
                         .clickable { onBellClick() },
                     contentAlignment = Alignment.Center
                 ) {
@@ -133,7 +133,7 @@ fun HomeScreen(
 
         // In-app update notification banner (only shown when a newer release exists)
         if (updateState.shouldShowBanner) {
-            item(key = "update_banner") {
+            item(key = "update_banner", contentType = "banner") {
                 UpdateAvailableBanner(
                     updateState = updateState,
                     onOpenSheet = onOpenUpdateSheet,
@@ -143,7 +143,7 @@ fun HomeScreen(
         }
 
         // Exposed net balance directly on canvas (no heavy card)
-        item(key = "balance") {
+        item(key = "balance", contentType = "balance") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -159,7 +159,7 @@ fun HomeScreen(
                 Text(
                     text = Formatters.formatAmount(uiState.netBalance, showPlus = false),
                     style = MaterialTheme.typography.displayLarge.tabularNumbers(),
-                    color = if (uiState.netBalance > 0) colors.inkPrimary else colors.inkPrimary,
+                    color = colors.inkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -167,13 +167,13 @@ fun HomeScreen(
         }
 
         // Single Liquid Glass split capsule for Ingresos / Gastos separated by vertical hairline
-        item(key = "summary_capsule") {
+        item(key = "summary_capsule", contentType = "summary") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min)
-                    .liquidGlass(shape = RoundedCornerShape(22.dp), strong = false)
-                    .padding(vertical = 14.dp, horizontal = 18.dp),
+                    .liquidGlass(shape = RoundedCornerShape(24.dp), strong = false, elevation = 5.dp)
+                    .padding(vertical = 15.dp, horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(
@@ -243,11 +243,11 @@ fun HomeScreen(
         }
 
         // Single pill bar for natural language input
-        item(key = "nlp_bar") {
+        item(key = "nlp_bar", contentType = "nlp_bar") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlass(shape = CircleShape, strong = false)
+                    .liquidGlass(shape = CircleShape, strong = false, elevation = 4.dp)
                     .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -372,7 +372,8 @@ fun HomeScreen(
         } else {
             items(
                 items = uiState.groupedTransactions,
-                key = { it.date }
+                key = { it.date },
+                contentType = { "day_group" }
             ) { group ->
                 DayGroupCard(
                     group = group,
@@ -389,6 +390,9 @@ private fun DayGroupCard(
     onTransactionClick: (Transaction) -> Unit
 ) {
     val colors = PlatitalkTheme.colors
+    val formattedDate = androidx.compose.runtime.remember(group.date) {
+        Formatters.formatDateHeader(group.date)
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Date header row above the day card
@@ -400,7 +404,7 @@ private fun DayGroupCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = Formatters.formatDateHeader(group.date),
+                text = formattedDate,
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.inkSecondary
             )

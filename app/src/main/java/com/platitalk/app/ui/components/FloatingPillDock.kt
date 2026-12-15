@@ -1,7 +1,6 @@
 package com.platitalk.app.ui.components
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +30,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
+import com.platitalk.app.ui.theme.liquidPressScale
 
 enum class PlatitalkTab(val label: String, val icon: ImageVector) {
     HOME("Inicio", PlatitalkIcons.Home),
@@ -56,6 +60,7 @@ fun FloatingPillDock(
     modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
+    val density = LocalDensity.current
     val tabs = PlatitalkTab.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
 
@@ -67,32 +72,60 @@ fun FloatingPillDock(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Liquid Glass pill navigation dock
+        // Real-time Liquid Glass floating pill dock (blurs live scrolling content underneath at 120 FPS)
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .height(60.dp)
-                .liquidGlass(shape = CircleShape, strong = false)
+                .height(62.dp)
+                .liquidGlass(
+                    shape = CircleShape,
+                    strong = false,
+                    liveContentBlur = true,
+                    elevation = 16.dp
+                )
                 .padding(4.dp)
         ) {
             val tabWidth = maxWidth / tabs.size
-            val indicatorOffset by animateDpAsState(
-                targetValue = tabWidth * selectedIndex,
+            val tabWidthPx = with(density) { tabWidth.toPx() }
+            val animatedPos by animateFloatAsState(
+                targetValue = selectedIndex.toFloat(),
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
+                    dampingRatio = 0.82f,
+                    stiffness = 440f
                 ),
-                label = "dock_indicator"
+                label = "dock_indicator_pos"
             )
 
+            val lensBorder = remember(colors.glassSpecularBright, colors.glassSpecularBottom) {
+                Brush.verticalGradient(
+                    colors = listOf(colors.glassSpecularBright, colors.glassSpecularBottom)
+                )
+            }
+            val lensSheen = remember(colors.glassInnerSheen) {
+                Brush.verticalGradient(
+                    colors = listOf(colors.glassInnerSheen, Color.Transparent)
+                )
+            }
+
+            // Pure GPU-translated liquid crystal active lens (zero relayout at 120 Hz)
             Box(
                 modifier = Modifier
-                    .offset(x = indicatorOffset)
+                    .graphicsLayer {
+                        translationX = animatedPos * tabWidthPx
+                    }
                     .width(tabWidth)
                     .fillMaxHeight()
+                    .shadow(
+                        elevation = 5.dp,
+                        shape = CircleShape,
+                        clip = false,
+                        ambientColor = colors.glassShadow,
+                        spotColor = colors.glassShadow
+                    )
                     .clip(CircleShape)
                     .background(colors.glassBgStrong)
-                    .border(0.75.dp, colors.glassBorder, CircleShape)
+                    .background(lensSheen)
+                    .border(0.95.dp, lensBorder, CircleShape)
             )
 
             Row(modifier = Modifier.fillMaxSize()) {
@@ -103,6 +136,7 @@ fun FloatingPillDock(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            .liquidPressScale(interactionSource, pressedScale = 0.94f)
                             .clip(CircleShape)
                             .clickable(
                                 interactionSource = interactionSource,
@@ -132,15 +166,34 @@ fun FloatingPillDock(
             }
         }
 
-        // Monochrome voice microphone orb
+        // Tactile monochrome voice microphone orb with specular glass rim
+        val orbInteraction = remember { MutableInteractionSource() }
+        val orbRimBrush = remember(colors.glassSpecularBright, colors.glassSpecularBottom) {
+            Brush.verticalGradient(
+                colors = listOf(colors.glassSpecularBright, colors.glassSpecularBottom)
+            )
+        }
         Box(
             modifier = Modifier
-                .size(60.dp)
+                .size(62.dp)
+                .liquidPressScale(orbInteraction, pressedScale = 0.91f)
+                .shadow(
+                    elevation = 16.dp,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = colors.glassShadow,
+                    spotColor = colors.glassShadow
+                )
                 .clip(CircleShape)
                 .background(colors.primaryBg)
-                .border(1.dp, colors.glassBorder, CircleShape)
+                .border(1.1.dp, orbRimBrush, CircleShape)
                 .semantics { contentDescription = "Dictar movimiento por voz" }
-                .clickable(role = Role.Button, onClick = onVoiceClick),
+                .clickable(
+                    interactionSource = orbInteraction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onVoiceClick
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(

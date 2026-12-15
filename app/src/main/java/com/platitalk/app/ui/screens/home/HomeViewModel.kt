@@ -1,5 +1,6 @@
 package com.platitalk.app.ui.screens.home
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.platitalk.app.data.local.PreferencesDataStore
@@ -25,12 +26,14 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
+@Immutable
 data class DayTransactionGroup(
     val date: String,
     val transactions: List<Transaction>,
     val dayNet: Long
 )
 
+@Immutable
 data class HomeUiState(
     val netBalance: Long = 0L,
     val totalIncome: Long = 0L,

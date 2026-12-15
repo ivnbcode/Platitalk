@@ -1,7 +1,6 @@
 package com.platitalk.app.ui.components
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,10 +13,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -39,38 +43,61 @@ fun <T> SlidingSegmentedControl(
     labelProvider: (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = 40.dp
+    height: Dp = 42.dp
 ) {
     if (options.isEmpty()) return
     val colors = PlatitalkTheme.colors
+    val density = LocalDensity.current
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .liquidGlass(shape = CircleShape, strong = false)
+            .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
             .padding(3.dp)
     ) {
         val segmentWidth = maxWidth / options.size
-        val thumbOffset by animateDpAsState(
-            targetValue = segmentWidth * selectedIndex,
+        val segmentWidthPx = with(density) { segmentWidth.toPx() }
+        val animatedPosition by animateFloatAsState(
+            targetValue = selectedIndex.toFloat(),
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow
+                dampingRatio = 0.84f,
+                stiffness = 460f
             ),
-            label = "segment_thumb_offset"
+            label = "segment_thumb_pos"
         )
 
-        // Sliding liquid glass strong thumb
+        val thumbBorderBrush = remember(colors.glassSpecularBright, colors.glassSpecularBottom) {
+            Brush.verticalGradient(
+                colors = listOf(colors.glassSpecularBright, colors.glassSpecularBottom)
+            )
+        }
+        val thumbSheenBrush = remember(colors.glassInnerSheen) {
+            Brush.verticalGradient(
+                colors = listOf(colors.glassInnerSheen, Color.Transparent)
+            )
+        }
+
+        // Pure GPU-translated liquid crystal thumb (zero relayouts at 120 Hz)
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset)
+                .graphicsLayer {
+                    translationX = animatedPosition * segmentWidthPx
+                }
                 .width(segmentWidth)
                 .fillMaxHeight()
+                .shadow(
+                    elevation = 4.dp,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = colors.glassShadow,
+                    spotColor = colors.glassShadow
+                )
                 .clip(CircleShape)
                 .background(colors.glassBgStrong)
-                .border(0.75.dp, colors.glassBorder, CircleShape)
+                .background(thumbSheenBrush)
+                .border(0.9.dp, thumbBorderBrush, CircleShape)
         )
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -90,7 +117,7 @@ fun <T> SlidingSegmentedControl(
                 ) {
                     Text(
                         text = labelProvider(option),
-                        style = androidx.compose.material3.MaterialTheme.typography.labelMedium.copy(
+                        style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                         ),
                         color = if (isSelected) colors.inkPrimary else colors.inkSecondary,

@@ -6,7 +6,7 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
 
 ## Descargar Platitalk
 
-[Descargar Platitalk para Android (APK · v1.1.1)](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.1.1.apk)
+[Descargar Platitalk para Android (APK · v1.2.0)](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.2.0.apk)
 
 > Compatible con Android 8 o superior. Tus datos se quedan únicamente en tu teléfono y, a partir de esta versión, la propia app te avisa cuando haya actualizaciones para descargarlas e instalarlas desde ahí.
 
@@ -57,7 +57,7 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
 - Filtra por **Todo**, **3 días** o **Hoy**, y toca cualquier parte del gráfico para ver el detalle de esos movimientos.
 
 ### 3. Configura a tu gusto en Ajustes
-- **Tema y estilo:** elige entre **Porcelana** (claro) o **Grafito** (oscuro) y ajusta la intensidad del efecto de vidrio (*Sutil*, *Equilibrado* o *Intenso*).
+- **Tema y estilo:** elige entre **Sistema** (se adapta automáticamente al modo claro u oscuro de tu celular), **Porcelana** (claro) o **Grafito** (oscuro) y ajusta la intensidad del efecto de vidrio (*Sutil*, *Equilibrado* o *Intenso*).
 - **Suscripciones recurrentes:** crea, edita o pausa cobros mensuales automáticos.
 - **Recordatorios:** elige tus horarios y días activos, activa el modo inteligente (*solo avisar si no has registrado nada hoy*) y usa la respuesta rápida desde la notificación.
 

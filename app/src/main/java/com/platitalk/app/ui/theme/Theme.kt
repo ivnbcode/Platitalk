@@ -1,11 +1,13 @@
 package com.platitalk.app.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.platitalk.app.domain.model.AppThemeMode
 import com.platitalk.app.domain.model.GlassIntensity
@@ -31,44 +33,56 @@ object PlatitalkTheme {
 }
 
 @Composable
+fun resolveIsDarkTheme(themeMode: AppThemeMode): Boolean {
+    val systemDark = isSystemInDarkTheme()
+    return when (themeMode) {
+        AppThemeMode.SISTEMA -> systemDark
+        AppThemeMode.PORCELANA -> false
+        AppThemeMode.GRAFITO -> true
+    }
+}
+
+@Composable
 fun PlatitalkTheme(
-    themeMode: AppThemeMode = AppThemeMode.PORCELANA,
+    themeMode: AppThemeMode = AppThemeMode.SISTEMA,
     glassIntensity: GlassIntensity = GlassIntensity.EQUILIBRADO,
     content: @Composable () -> Unit
 ) {
-    val customColors = when (themeMode) {
-        AppThemeMode.PORCELANA -> porcelanaColors(glassIntensity)
-        AppThemeMode.GRAFITO -> grafitoColors(glassIntensity)
+    val isDark = resolveIsDarkTheme(themeMode)
+    val customColors = remember(isDark, glassIntensity) {
+        if (isDark) grafitoColors(glassIntensity) else porcelanaColors(glassIntensity)
     }
 
-    val m3Scheme = if (customColors.isDark) {
-        darkColorScheme(
-            primary = customColors.primaryBg,
-            onPrimary = customColors.primaryInk,
-            background = customColors.bgCanvas,
-            onBackground = customColors.inkPrimary,
-            surface = customColors.glassBgStrong,
-            onSurface = customColors.inkPrimary,
-            surfaceVariant = customColors.glassBase,
-            onSurfaceVariant = customColors.inkSecondary,
-            outline = customColors.hairline,
-            error = customColors.danger,
-            onError = customColors.primaryInk
-        )
-    } else {
-        lightColorScheme(
-            primary = customColors.primaryBg,
-            onPrimary = customColors.primaryInk,
-            background = customColors.bgCanvas,
-            onBackground = customColors.inkPrimary,
-            surface = customColors.glassBgStrong,
-            onSurface = customColors.inkPrimary,
-            surfaceVariant = customColors.glassBase,
-            onSurfaceVariant = customColors.inkSecondary,
-            outline = customColors.hairline,
-            error = customColors.danger,
-            onError = customColors.primaryInk
-        )
+    val m3Scheme = remember(customColors) {
+        if (customColors.isDark) {
+            darkColorScheme(
+                primary = customColors.primaryBg,
+                onPrimary = customColors.primaryInk,
+                background = customColors.bgCanvas,
+                onBackground = customColors.inkPrimary,
+                surface = customColors.glassBgStrong,
+                onSurface = customColors.inkPrimary,
+                surfaceVariant = customColors.glassBase,
+                onSurfaceVariant = customColors.inkSecondary,
+                outline = customColors.hairline,
+                error = customColors.danger,
+                onError = customColors.primaryInk
+            )
+        } else {
+            lightColorScheme(
+                primary = customColors.primaryBg,
+                onPrimary = customColors.primaryInk,
+                background = customColors.bgCanvas,
+                onBackground = customColors.inkPrimary,
+                surface = customColors.glassBgStrong,
+                onSurface = customColors.inkPrimary,
+                surfaceVariant = customColors.glassBase,
+                onSurfaceVariant = customColors.inkSecondary,
+                outline = customColors.hairline,
+                error = customColors.danger,
+                onError = customColors.primaryInk
+            )
+        }
     }
 
     CompositionLocalProvider(

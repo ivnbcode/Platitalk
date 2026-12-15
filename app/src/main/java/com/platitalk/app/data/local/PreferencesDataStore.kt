@@ -39,7 +39,7 @@ class PreferencesDataStore @Inject constructor(
     val userPreferences: Flow<UserPreferences> = context.platitalkDataStore.data.map { prefs ->
         val theme = prefs[Keys.THEME_MODE]
             ?.let { name -> AppThemeMode.entries.firstOrNull { it.name == name } }
-            ?: AppThemeMode.PORCELANA
+            ?: AppThemeMode.SISTEMA
 
         val intensity = prefs[Keys.GLASS_INTENSITY]
             ?.let { name -> GlassIntensity.entries.firstOrNull { it.name == name } }

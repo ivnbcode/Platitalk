@@ -2,13 +2,15 @@ package com.platitalk.app.ui
 
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -21,12 +23,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.platitalk.app.data.local.PreferencesDataStore
-import com.platitalk.app.domain.model.AppThemeMode
 import com.platitalk.app.domain.model.Subscription
 import com.platitalk.app.domain.model.Transaction
 import com.platitalk.app.domain.model.UserPreferences
@@ -44,8 +44,11 @@ import com.platitalk.app.ui.screens.home.HomeScreen
 import com.platitalk.app.ui.screens.home.HomeViewModel
 import com.platitalk.app.ui.screens.settings.SettingsScreen
 import com.platitalk.app.ui.screens.settings.SettingsViewModel
-import com.platitalk.app.ui.theme.LocalHazeState
+import com.platitalk.app.ui.theme.LiquidGlassBackdrop
+import com.platitalk.app.ui.theme.LocalBackdropHazeState
+import com.platitalk.app.ui.theme.LocalContentHazeState
 import com.platitalk.app.ui.theme.PlatitalkTheme
+import com.platitalk.app.ui.theme.resolveIsDarkTheme
 import dagger.hilt.android.AndroidEntryPoint
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -61,13 +64,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestMaxRefreshRate()
         handleLaunchIntent(intent)
 
         setContent {
             val prefs by preferencesDataStore.userPreferences.collectAsStateWithLifecycle(
                 initialValue = UserPreferences()
             )
-            val isDark = prefs.themeMode == AppThemeMode.GRAFITO
+            val isDark = resolveIsDarkTheme(prefs.themeMode)
 
             LaunchedEffect(isDark) {
                 enableEdgeToEdge(
@@ -98,9 +102,47 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        requestMaxRefreshRate()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleLaunchIntent(intent)
+    }
+
+    /**
+     * Explicitly requests the display's highest supported refresh rate (e.g. 120 Hz / 144 Hz)
+     * at the native panel resolution so OEMs do not cap Platitalk at 60 Hz.
+     */
+    private fun requestMaxRefreshRate() {
+        runCatching {
+            val currentDisplay: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            }
+            val activeMode = currentDisplay?.mode ?: return
+            val bestMode = currentDisplay.supportedModes
+                .filter {
+                    it.physicalWidth == activeMode.physicalWidth &&
+                        it.physicalHeight == activeMode.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate }
+                ?: currentDisplay.supportedModes.maxByOrNull { it.refreshRate }
+                ?: return
+
+            val params = window.attributes
+            if (params.preferredDisplayModeId != bestMode.modeId ||
+                params.preferredRefreshRate != bestMode.refreshRate
+            ) {
+                params.preferredDisplayModeId = bestMode.modeId
+                params.preferredRefreshRate = bestMode.refreshRate
+                window.attributes = params
+            }
+        }
     }
 
     private fun handleLaunchIntent(intent: Intent?) {
@@ -153,28 +195,34 @@ private fun PlatitalkRoot(
         }
     }
 
-    val hazeState = remember { HazeState() }
-    val colors = PlatitalkTheme.colors
+    // Two-tier Haze architecture for genuine Liquid Glass at locked 120 FPS:
+    // 1) backdropHazeState: architectural light field sibling behind all cards
+    // 2) contentHazeState: live scrollable content behind the floating dock
+    val backdropHazeState = remember { HazeState() }
+    val contentHazeState = remember { HazeState() }
 
-    CompositionLocalProvider(LocalHazeState provides hazeState) {
+    CompositionLocalProvider(
+        LocalBackdropHazeState provides backdropHazeState,
+        LocalContentHazeState provides contentHazeState
+    ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Subtle architectural atmospheric backdrop (no neon, no saturated colors) as HazeSource
+            // Layer 1: Architectural diffused light backdrop (haze source for cards & pills)
+            LiquidGlassBackdrop(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(state = backdropHazeState)
+                    .hazeSource(state = contentHazeState, zIndex = 0f)
+            )
+
+            // Layer 2: Active screen content (haze source for floating dock & overlays)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .hazeSource(state = hazeState)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                colors.bgCanvasAtmosphereTop,
-                                colors.bgCanvas,
-                                colors.bgCanvasAtmosphereBottom
-                            )
-                        )
-                    )
+                    .hazeSource(state = contentHazeState, zIndex = 1f)
             ) {
                 Crossfade(
                     targetState = selectedTab,
+                    animationSpec = tween(durationMillis = 170),
                     label = "tab_crossfade"
                 ) { tab ->
                     when (tab) {
@@ -226,7 +274,7 @@ private fun PlatitalkRoot(
                 }
             }
 
-            // Floating Liquid Glass Pill Dock + Voice Orb
+            // Layer 3: Floating Liquid Glass Pill Dock + Voice Orb (live real-time content blur)
             FloatingPillDock(
                 selectedTab = selectedTab,
                 onTabSelected = { selectedTab = it },

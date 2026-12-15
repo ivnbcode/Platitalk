@@ -24,12 +24,19 @@ fun LiquidGlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
     strong: Boolean = false,
+    liveContentBlur: Boolean = false,
+    elevation: Dp = 4.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
         modifier = modifier
-            .liquidGlass(shape = shape, strong = strong)
+            .liquidGlass(
+                shape = shape,
+                strong = strong,
+                liveContentBlur = liveContentBlur,
+                elevation = elevation
+            )
             .padding(contentPadding),
         content = content
     )

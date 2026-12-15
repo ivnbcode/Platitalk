@@ -228,6 +228,14 @@ fun SettingsScreen(
                         labelProvider = { it.label },
                         onSelect = onThemeModeSelected
                     )
+                    if (uiState.preferences.themeMode == AppThemeMode.SISTEMA) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Se adapta automáticamente al modo claro (Porcelana) u oscuro (Grafito) de tu teléfono.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkSecondary
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
@@ -731,7 +739,7 @@ fun SettingsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Platitalk v${updateState.currentVersionName} · Offline-first",
+                    text = "Platitalk v${updateState.currentVersionName} · Liquid Glass · 120 Hz",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.inkSecondary
                 )
