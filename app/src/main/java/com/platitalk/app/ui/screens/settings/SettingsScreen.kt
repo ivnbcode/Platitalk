@@ -2,6 +2,7 @@ package com.platitalk.app.ui.screens.settings
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -680,6 +681,47 @@ fun SettingsScreen(
             }
         }
 
+        // 6. Creator / Social Links
+        item(key = "section_social_links") {
+            fun openExternalUrl(url: String) {
+                runCatching {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionLabel("Creador y redes")
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    SocialLinkRow(
+                        icon = PlatitalkIcons.GitHub,
+                        title = "GitHub",
+                        handle = "@ivnbcode",
+                        onClick = { openExternalUrl("https://github.com/ivnbcode") }
+                    )
+                    GlassHairlineHorizontal(modifier = Modifier.padding(horizontal = 16.dp))
+                    SocialLinkRow(
+                        icon = PlatitalkIcons.YouTube,
+                        title = "YouTube",
+                        handle = "@ivanbtz",
+                        onClick = { openExternalUrl("https://www.youtube.com/@ivanbtz") }
+                    )
+                    GlassHairlineHorizontal(modifier = Modifier.padding(horizontal = 16.dp))
+                    SocialLinkRow(
+                        icon = PlatitalkIcons.Instagram,
+                        title = "Instagram",
+                        handle = "@ivanbtz6",
+                        onClick = { openExternalUrl("https://www.instagram.com/ivanbtz6") }
+                    )
+                }
+            }
+        }
+
         // Minimalist footer
         item(key = "about_footer") {
             Column(
@@ -695,6 +737,55 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SocialLinkRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    handle: String,
+    onClick: () -> Unit
+) {
+    val colors = PlatitalkTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = colors.inkPrimary,
+                modifier = Modifier.size(19.dp)
+            )
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.inkPrimary
+                )
+                Text(
+                    text = handle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkSecondary
+                )
+            }
+        }
+        Icon(
+            imageVector = PlatitalkIcons.ArrowUpRight,
+            contentDescription = "Abrir $title",
+            tint = colors.inkSecondary,
+            modifier = Modifier.size(17.dp)
+        )
     }
 }
 

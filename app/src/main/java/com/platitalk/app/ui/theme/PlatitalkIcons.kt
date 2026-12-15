@@ -219,6 +219,79 @@ object PlatitalkIcons {
         }
     }
 
+    val GitHub: ImageVector by lazy {
+        icon("GitHub") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(15f, 21f)
+                verticalLineTo(17.5f)
+                curveTo(15f, 16.5f, 14.9f, 15.6f, 14.1f, 15f)
+                curveTo(17.2f, 14.65f, 20f, 13.5f, 20f, 9f)
+                curveTo(20f, 7.75f, 19.55f, 6.6f, 18.8f, 5.75f)
+                curveTo(18.95f, 5.35f, 19.3f, 4.1f, 18.7f, 2.75f)
+                curveTo(18.7f, 2.75f, 17.6f, 2.4f, 15.2f, 4f)
+                curveTo(13.1f, 3.45f, 10.9f, 3.45f, 8.8f, 4f)
+                curveTo(6.4f, 2.4f, 5.3f, 2.75f, 5.3f, 2.75f)
+                curveTo(4.7f, 4.1f, 5.05f, 5.35f, 5.2f, 5.75f)
+                curveTo(4.45f, 6.6f, 4f, 7.75f, 4f, 9f)
+                curveTo(4f, 13.5f, 6.8f, 14.65f, 9.9f, 15f)
+                curveTo(9.1f, 15.6f, 9f, 16.5f, 9f, 17.5f)
+                verticalLineTo(21f)
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(9f, 18.5f)
+                curveTo(6.5f, 19.3f, 5f, 17.5f, 4f, 16.5f)
+            }
+        }
+    }
+
+    val YouTube: ImageVector by lazy {
+        icon("YouTube") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(21f, 8.5f)
+                curveTo(21f, 6.8f, 19.7f, 5.5f, 18f, 5.5f)
+                horizontalLineTo(6f)
+                curveTo(4.3f, 5.5f, 3f, 6.8f, 3f, 8.5f)
+                verticalLineTo(15.5f)
+                curveTo(3f, 17.2f, 4.3f, 18.5f, 6f, 18.5f)
+                horizontalLineTo(18f)
+                curveTo(19.7f, 18.5f, 21f, 17.2f, 21f, 15.5f)
+                close()
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(10f, 9.2f)
+                lineTo(15.2f, 12f)
+                lineTo(10f, 14.8f)
+                close()
+            }
+        }
+    }
+
+    val Instagram: ImageVector by lazy {
+        icon("Instagram") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7.5f, 3.5f)
+                horizontalLineTo(16.5f)
+                arcTo(4f, 4f, 0f, false, true, 20.5f, 7.5f)
+                verticalLineTo(16.5f)
+                arcTo(4f, 4f, 0f, false, true, 16.5f, 20.5f)
+                horizontalLineTo(7.5f)
+                arcTo(4f, 4f, 0f, false, true, 3.5f, 16.5f)
+                verticalLineTo(7.5f)
+                arcTo(4f, 4f, 0f, false, true, 7.5f, 3.5f)
+                close()
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 8.5f)
+                arcTo(3.5f, 3.5f, 0f, true, false, 12f, 15.5f)
+                arcTo(3.5f, 3.5f, 0f, true, false, 12f, 8.5f)
+            }
+            path(stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+                moveTo(16.8f, 7.2f)
+                lineTo(16.81f, 7.2f)
+            }
+        }
+    }
+
     private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
         ImageVector.Builder(
             name = name,
