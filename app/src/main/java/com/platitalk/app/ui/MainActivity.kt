@@ -7,10 +7,16 @@ import android.os.Bundle
 import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -42,6 +48,8 @@ import com.platitalk.app.ui.screens.charts.ChartsScreen
 import com.platitalk.app.ui.screens.charts.ChartsViewModel
 import com.platitalk.app.ui.screens.home.HomeScreen
 import com.platitalk.app.ui.screens.home.HomeViewModel
+import com.platitalk.app.ui.screens.search.SearchScreen
+import com.platitalk.app.ui.screens.search.SearchViewModel
 import com.platitalk.app.ui.screens.settings.SettingsScreen
 import com.platitalk.app.ui.screens.settings.SettingsViewModel
 import com.platitalk.app.ui.theme.LiquidGlassBackdrop
@@ -165,23 +173,33 @@ private fun PlatitalkRoot(
     onConsumeOpenUpdateIntent: () -> Unit,
     homeViewModel: HomeViewModel = hiltViewModel(),
     chartsViewModel: ChartsViewModel = hiltViewModel(),
+    searchViewModel: SearchViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel(),
     updateViewModel: UpdateViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
     val chartsState by chartsViewModel.uiState.collectAsStateWithLifecycle()
+    val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
     val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
     val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableStateOf(PlatitalkTab.HOME) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var showVoiceSheet by remember { mutableStateOf(false) }
     var editingTransaction by remember { mutableStateOf<Transaction?>(null) }
     var editingSubscription by remember { mutableStateOf<Subscription?>(null) }
     var showNewSubscriptionSheet by remember { mutableStateOf(false) }
 
+    val showSettingsDot = homeState.remindersActive || updateState.activeUpdateInfo != null
+
+    BackHandler(enabled = showSettings) {
+        showSettings = false
+    }
+
     LaunchedEffect(openVoiceFromIntent) {
         if (openVoiceFromIntent) {
+            showSettings = false
             selectedTab = PlatitalkTab.HOME
             showVoiceSheet = true
             onConsumeOpenVoiceIntent()
@@ -221,35 +239,12 @@ private fun PlatitalkRoot(
                     .hazeSource(state = contentHazeState, zIndex = 1f)
             ) {
                 Crossfade(
-                    targetState = selectedTab,
+                    targetState = if (showSettings) "SETTINGS" else selectedTab.name,
                     animationSpec = tween(durationMillis = 170),
-                    label = "tab_crossfade"
-                ) { tab ->
-                    when (tab) {
-                        PlatitalkTab.HOME -> HomeScreen(
-                            uiState = homeState,
-                            updateState = updateState,
-                            onFilterSelected = homeViewModel::onFilterSelected,
-                            onNlpInputChanged = homeViewModel::onNlpInputChanged,
-                            onSubmitNlp = homeViewModel::submitNaturalLanguageInput,
-                            onTransactionClick = { editingTransaction = it },
-                            onBellClick = { selectedTab = PlatitalkTab.SETTINGS },
-                            onDismissBanner = homeViewModel::clearStatusBanner,
-                            onOpenUpdateSheet = updateViewModel::openUpdateSheet,
-                            onDismissUpdateBanner = updateViewModel::dismissBanner
-                        )
-
-                        PlatitalkTab.CHARTS -> ChartsScreen(
-                            uiState = chartsState,
-                            onPeriodSelected = chartsViewModel::onPeriodSelected,
-                            onFocusSelected = chartsViewModel::onFocusSelected,
-                            onCategorySelected = chartsViewModel::onCategorySelected,
-                            onDaySelected = chartsViewModel::onDaySelected,
-                            onFlowPointSelected = chartsViewModel::onFlowPointSelected,
-                            onTransactionClick = { editingTransaction = it }
-                        )
-
-                        PlatitalkTab.SETTINGS -> SettingsScreen(
+                    label = "screen_crossfade"
+                ) { destination ->
+                    when (destination) {
+                        "SETTINGS" -> SettingsScreen(
                             uiState = settingsState,
                             updateState = updateState,
                             onThemeModeSelected = settingsViewModel::setThemeMode,
@@ -268,19 +263,62 @@ private fun PlatitalkRoot(
                             onImportCsvUri = settingsViewModel::importCsvFromUri,
                             defaultExportFileName = settingsViewModel::defaultExportFileName,
                             onClearFeedback = settingsViewModel::clearFeedback,
-                            onCheckForUpdate = updateViewModel::checkManually
+                            onCheckForUpdate = updateViewModel::checkManually,
+                            onBackClick = { showSettings = false }
+                        )
+
+                        PlatitalkTab.CHARTS.name -> ChartsScreen(
+                            uiState = chartsState,
+                            showSettingsDot = showSettingsDot,
+                            onPeriodSelected = chartsViewModel::onPeriodSelected,
+                            onFocusSelected = chartsViewModel::onFocusSelected,
+                            onCategorySelected = chartsViewModel::onCategorySelected,
+                            onDaySelected = chartsViewModel::onDaySelected,
+                            onFlowPointSelected = chartsViewModel::onFlowPointSelected,
+                            onTransactionClick = { editingTransaction = it },
+                            onSettingsClick = { showSettings = true }
+                        )
+
+                        PlatitalkTab.SEARCH.name -> SearchScreen(
+                            uiState = searchState,
+                            showSettingsDot = showSettingsDot,
+                            onQueryChanged = searchViewModel::onQueryChanged,
+                            onFilterSelected = searchViewModel::onFilterSelected,
+                            onCategoryToggled = searchViewModel::onCategoryToggled,
+                            onClearAll = searchViewModel::clearAll,
+                            onTransactionClick = { editingTransaction = it },
+                            onSettingsClick = { showSettings = true }
+                        )
+
+                        else -> HomeScreen(
+                            uiState = homeState,
+                            updateState = updateState,
+                            onFilterSelected = homeViewModel::onFilterSelected,
+                            onNlpInputChanged = homeViewModel::onNlpInputChanged,
+                            onSubmitNlp = homeViewModel::submitNaturalLanguageInput,
+                            onTransactionClick = { editingTransaction = it },
+                            onBellClick = { showSettings = true },
+                            onDismissBanner = homeViewModel::clearStatusBanner,
+                            onOpenUpdateSheet = updateViewModel::openUpdateSheet,
+                            onDismissUpdateBanner = updateViewModel::dismissBanner
                         )
                     }
                 }
             }
 
-            // Layer 3: Floating Liquid Glass Pill Dock + Voice Orb (live real-time content blur)
-            FloatingPillDock(
-                selectedTab = selectedTab,
-                onTabSelected = { selectedTab = it },
-                onVoiceClick = { showVoiceSheet = true },
+            // Layer 3: Floating Liquid Glass Pill Dock (Inicio, Gráficos, Buscar) + Voice Orb
+            AnimatedVisibility(
+                visible = !showSettings,
+                enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { it / 2 },
+                exit = fadeOut(tween(120)) + slideOutVertically(tween(150)) { it / 2 },
                 modifier = Modifier.align(Alignment.BottomCenter)
-            )
+            ) {
+                FloatingPillDock(
+                    selectedTab = selectedTab,
+                    onTabSelected = { selectedTab = it },
+                    onVoiceClick = { showVoiceSheet = true }
+                )
+            }
         }
 
         // Voice bottom sheet

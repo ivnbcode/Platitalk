@@ -49,7 +49,7 @@ import com.platitalk.app.ui.theme.liquidPressScale
 enum class PlatitalkTab(val label: String, val icon: ImageVector) {
     HOME("Inicio", PlatitalkIcons.Home),
     CHARTS("Gráficos", PlatitalkIcons.Charts),
-    SETTINGS("Ajustes", PlatitalkIcons.Settings)
+    SEARCH("Buscar", PlatitalkIcons.Search)
 }
 
 @Composable

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,19 +44,23 @@ import com.platitalk.app.ui.components.GlassHairlineHorizontal
 import com.platitalk.app.ui.components.LiquidGlassCard
 import com.platitalk.app.ui.components.SlidingSegmentedControl
 import com.platitalk.app.ui.theme.Formatters
+import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
+import com.platitalk.app.ui.theme.liquidGlass
 import com.platitalk.app.ui.theme.tabularNumbers
 import kotlin.math.abs
 
 @Composable
 fun ChartsScreen(
     uiState: ChartsUiState,
+    showSettingsDot: Boolean,
     onPeriodSelected: (ChartPeriod) -> Unit,
     onFocusSelected: (ChartFocus) -> Unit,
     onCategorySelected: (String?) -> Unit,
     onDaySelected: (String) -> Unit,
     onFlowPointSelected: (String) -> Unit,
     onTransactionClick: (Transaction) -> Unit,
+    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
@@ -74,11 +79,42 @@ fun ChartsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "charts_header") {
-            Text(
-                text = "Gráficos",
-                style = MaterialTheme.typography.headlineMedium,
-                color = colors.inkPrimary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Gráficos",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.inkPrimary
+                )
+
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
+                        .clickable { onSettingsClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = PlatitalkIcons.Settings,
+                        contentDescription = "Ajustes",
+                        tint = colors.inkPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    if (showSettingsDot) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 8.dp, end = 8.dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(colors.income)
+                        )
+                    }
+                }
+            }
         }
 
         // Period & Focus segmented pills

@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "1.2.0",
-  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.2.0.apk",
-  "changelog": "Verdadero Apple Liquid Glass con refracción especular y blur real en vivo, tema adaptable al sistema (Sistema / Porcelana / Grafito) y motor fluido a 120 Hz de alto rendimiento."
+  "versionCode": 6,
+  "versionName": "1.2.1",
+  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.2.1.apk",
+  "changelog": "Ajustes movidos a la esquina superior derecha a pantalla completa y nuevo botón Buscar en el dock inferior para encontrar movimientos por texto, categoría, monto o fecha."
 }

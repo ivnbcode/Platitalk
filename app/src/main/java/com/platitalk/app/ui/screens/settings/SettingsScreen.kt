@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -83,6 +84,7 @@ fun SettingsScreen(
     defaultExportFileName: () -> String,
     onClearFeedback: () -> Unit,
     onCheckForUpdate: () -> Unit,
+    onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -160,21 +162,42 @@ fun SettingsScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .navigationBarsPadding(),
         contentPadding = PaddingValues(
             start = 20.dp,
             end = 20.dp,
             top = 12.dp,
-            bottom = 112.dp
+            bottom = 36.dp
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item(key = "settings_header") {
-            Text(
-                text = "Ajustes",
-                style = MaterialTheme.typography.headlineMedium,
-                color = colors.inkPrimary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
+                        .clickable { onBackClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = PlatitalkIcons.ArrowLeft,
+                        contentDescription = "Volver",
+                        tint = colors.inkPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = "Ajustes",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.inkPrimary
+                )
+            }
         }
 
         // Feedback banner

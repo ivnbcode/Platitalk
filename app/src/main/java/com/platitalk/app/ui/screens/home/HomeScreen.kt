@@ -112,12 +112,12 @@ fun HomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = PlatitalkIcons.Bell,
-                        contentDescription = "Recordatorios",
+                        imageVector = PlatitalkIcons.Settings,
+                        contentDescription = "Ajustes",
                         tint = colors.inkPrimary,
                         modifier = Modifier.size(18.dp)
                     )
-                    if (uiState.remindersActive) {
+                    if (uiState.remindersActive || updateState.activeUpdateInfo != null) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)

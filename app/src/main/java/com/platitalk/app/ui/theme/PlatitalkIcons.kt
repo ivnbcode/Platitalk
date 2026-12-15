@@ -219,6 +219,29 @@ object PlatitalkIcons {
         }
     }
 
+    val ArrowLeft: ImageVector by lazy {
+        icon("ArrowLeft") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(19f, 12f); horizontalLineTo(5f)
+                moveTo(11f, 6f); lineTo(5f, 12f); lineTo(11f, 18f)
+            }
+        }
+    }
+
+    val Search: ImageVector by lazy {
+        icon("Search") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(11f, 4.5f)
+                arcTo(6.5f, 6.5f, 0f, true, false, 11f, 17.5f)
+                arcTo(6.5f, 6.5f, 0f, true, false, 11f, 4.5f)
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round) {
+                moveTo(15.8f, 15.8f)
+                lineTo(20f, 20f)
+            }
+        }
+    }
+
     val GitHub: ImageVector by lazy {
         icon("GitHub") {
             path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
