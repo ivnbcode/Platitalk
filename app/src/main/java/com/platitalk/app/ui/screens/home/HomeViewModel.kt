@@ -38,6 +38,8 @@ data class HomeUiState(
     val netBalance: Long = 0L,
     val totalIncome: Long = 0L,
     val totalExpense: Long = 0L,
+    val selectedMonth: YearMonth? = YearMonth.now(),
+    val canGoNextMonth: Boolean = false,
     val filter: TransactionFilter = TransactionFilter.ALL,
     val groupedTransactions: List<DayTransactionGroup> = emptyList(),
     val allTransactions: List<Transaction> = emptyList(),
@@ -56,6 +58,7 @@ class HomeViewModel @Inject constructor(
     private val notificationHelper: NotificationHelper
 ) : ViewModel() {
 
+    private val selectedMonth = MutableStateFlow<YearMonth?>(YearMonth.now())
     private val selectedFilter = MutableStateFlow(TransactionFilter.ALL)
     private val nlpInput = MutableStateFlow("")
     private val statusBanner = MutableStateFlow<String?>(null)
@@ -63,6 +66,7 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = combine(
         transactionRepository.observeAll(),
         transactionRepository.observeDistinctCategories(),
+        selectedMonth,
         selectedFilter,
         nlpInput,
         preferencesDataStore.userPreferences,
@@ -72,12 +76,28 @@ class HomeViewModel @Inject constructor(
         val all = values[0] as List<Transaction>
         @Suppress("UNCHECKED_CAST")
         val categories = values[1] as List<String>
-        val filter = values[2] as TransactionFilter
-        val input = values[3] as String
-        val prefs = values[4] as com.platitalk.app.domain.model.UserPreferences
-        val banner = values[5] as String?
+        val month = values[2] as YearMonth?
+        val filter = values[3] as TransactionFilter
+        val input = values[4] as String
+        val prefs = values[5] as com.platitalk.app.domain.model.UserPreferences
+        val banner = values[6] as String?
 
-        val activeForBalance = all.filter { !it.ignored }
+        val currentMonth = YearMonth.now()
+        val latestTxMonth = all.asSequence()
+            .mapNotNull { runCatching { YearMonth.from(LocalDate.parse(it.date)) }.getOrNull() }
+            .maxOrNull() ?: currentMonth
+        val maxMonth = if (latestTxMonth.isAfter(currentMonth)) latestTxMonth else currentMonth
+
+        val scopedTransactions = if (month == null) {
+            all
+        } else {
+            all.filter { tx ->
+                val txMonth = runCatching { YearMonth.from(LocalDate.parse(tx.date)) }.getOrNull()
+                txMonth == month
+            }
+        }
+
+        val activeForBalance = scopedTransactions.filter { !it.ignored }
         val totalIncome = activeForBalance
             .filter { it.type == TransactionType.INGRESO }
             .sumOf { it.amount }
@@ -86,10 +106,10 @@ class HomeViewModel @Inject constructor(
             .sumOf { it.amount }
 
         val filtered = when (filter) {
-            TransactionFilter.ALL -> all.filter { !it.ignored }
-            TransactionFilter.EXPENSES -> all.filter { !it.ignored && it.type == TransactionType.GASTO }
-            TransactionFilter.INCOME -> all.filter { !it.ignored && it.type == TransactionType.INGRESO }
-            TransactionFilter.IGNORED -> all.filter { it.ignored }
+            TransactionFilter.ALL -> scopedTransactions.filter { !it.ignored }
+            TransactionFilter.EXPENSES -> scopedTransactions.filter { !it.ignored && it.type == TransactionType.GASTO }
+            TransactionFilter.INCOME -> scopedTransactions.filter { !it.ignored && it.type == TransactionType.INGRESO }
+            TransactionFilter.IGNORED -> scopedTransactions.filter { it.ignored }
         }
 
         val groups = filtered
@@ -107,6 +127,8 @@ class HomeViewModel @Inject constructor(
             netBalance = totalIncome - totalExpense,
             totalIncome = totalIncome,
             totalExpense = totalExpense,
+            selectedMonth = month,
+            canGoNextMonth = month != null && month.isBefore(maxMonth),
             filter = filter,
             groupedTransactions = groups,
             allTransactions = all,
@@ -142,6 +164,20 @@ class HomeViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun onPreviousMonth() {
+        val current = selectedMonth.value ?: YearMonth.now()
+        selectedMonth.value = current.minusMonths(1)
+    }
+
+    fun onNextMonth() {
+        val current = selectedMonth.value ?: return
+        selectedMonth.value = current.plusMonths(1)
+    }
+
+    fun onToggleAllTime() {
+        selectedMonth.value = if (selectedMonth.value == null) YearMonth.now() else null
     }
 
     fun onFilterSelected(filter: TransactionFilter) {

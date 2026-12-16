@@ -64,8 +64,8 @@ fun <T> SlidingSegmentedControl(
         val animatedPosition by animateFloatAsState(
             targetValue = selectedIndex.toFloat(),
             animationSpec = spring(
-                dampingRatio = 0.84f,
-                stiffness = 460f
+                dampingRatio = 0.78f,
+                stiffness = 380f
             ),
             label = "segment_thumb_pos"
         )
@@ -81,11 +81,14 @@ fun <T> SlidingSegmentedControl(
             )
         }
 
-        // Pure GPU-translated liquid crystal thumb (zero relayouts at 120 Hz)
+        // Pure GPU-translated liquid crystal thumb with subtle elastic stretch (zero relayouts at 120 Hz)
         Box(
             modifier = Modifier
                 .graphicsLayer {
+                    val travel = kotlin.math.abs(animatedPosition - selectedIndex.toFloat()).coerceIn(0f, 1f)
                     translationX = animatedPosition * segmentWidthPx
+                    scaleX = 1f + (travel * 0.065f)
+                    scaleY = 1f - (travel * 0.03f)
                 }
                 .width(segmentWidth)
                 .fillMaxHeight()

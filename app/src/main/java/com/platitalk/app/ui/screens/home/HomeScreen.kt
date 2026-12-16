@@ -46,6 +46,7 @@ import com.platitalk.app.domain.model.TransactionType
 import com.platitalk.app.ui.components.GlassHairlineHorizontal
 import com.platitalk.app.ui.components.GlassHairlineVertical
 import com.platitalk.app.ui.components.LiquidGlassCard
+import com.platitalk.app.ui.components.MonthSelectorPill
 import com.platitalk.app.ui.components.SlidingSegmentedControl
 import com.platitalk.app.ui.components.UpdateAvailableBanner
 import com.platitalk.app.ui.components.UpdateUiState
@@ -61,6 +62,9 @@ import kotlinx.coroutines.delay
 fun HomeScreen(
     uiState: HomeUiState,
     updateState: UpdateUiState,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onToggleAllTime: () -> Unit,
     onFilterSelected: (TransactionFilter) -> Unit,
     onNlpInputChanged: (String) -> Unit,
     onSubmitNlp: () -> Unit,
@@ -99,8 +103,8 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Minimalist Header with Bell + active dot indicator
-        item(key = "header") {
+        // Minimalist Header with Settings button
+        item(key = "header", contentType = "header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -128,16 +132,6 @@ fun HomeScreen(
                         tint = colors.inkPrimary,
                         modifier = Modifier.size(18.dp)
                     )
-                    if (uiState.remindersActive || updateState.activeUpdateInfo != null) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 8.dp, end = 8.dp)
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(colors.income)
-                        )
-                    }
                 }
             }
         }
@@ -153,16 +147,29 @@ fun HomeScreen(
             }
         }
 
+        // Monthly filter selector pill
+        item(key = "month_selector", contentType = "month_selector") {
+            MonthSelectorPill(
+                selectedMonth = uiState.selectedMonth,
+                onPreviousMonth = onPreviousMonth,
+                onNextMonth = onNextMonth,
+                canGoNext = uiState.canGoNextMonth,
+                onToggleAllTime = onToggleAllTime
+            )
+        }
+
         // Exposed net balance directly on canvas (no heavy card)
         item(key = "balance", contentType = "balance") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 2.dp),
+                    .padding(top = 2.dp, bottom = 2.dp),
                 horizontalAlignment = Alignment.Start
             ) {
                 Text(
-                    text = "Balance neto",
+                    text = uiState.selectedMonth?.let {
+                        "Balance de ${Formatters.formatMonthLabel(it)}"
+                    } ?: "Balance neto total",
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.inkSecondary
                 )
@@ -391,7 +398,8 @@ fun HomeScreen(
                     onTransactionClick = { tx ->
                         haptics.navClick()
                         onTransactionClick(tx)
-                    }
+                    },
+                    modifier = Modifier.animateItem()
                 )
             }
         }
@@ -401,14 +409,18 @@ fun HomeScreen(
 @Composable
 private fun DayGroupCard(
     group: DayTransactionGroup,
-    onTransactionClick: (Transaction) -> Unit
+    onTransactionClick: (Transaction) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
     val formattedDate = androidx.compose.runtime.remember(group.date) {
         Formatters.formatDateHeader(group.date)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         // Date header row above the day card
         Row(
             modifier = Modifier

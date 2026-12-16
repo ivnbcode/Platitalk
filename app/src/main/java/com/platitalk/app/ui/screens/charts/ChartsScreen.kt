@@ -42,6 +42,7 @@ import com.platitalk.app.domain.model.DailyComparison
 import com.platitalk.app.domain.model.Transaction
 import com.platitalk.app.ui.components.GlassHairlineHorizontal
 import com.platitalk.app.ui.components.LiquidGlassCard
+import com.platitalk.app.ui.components.MonthSelectorPill
 import com.platitalk.app.ui.components.SlidingSegmentedControl
 import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
@@ -49,17 +50,19 @@ import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
 import com.platitalk.app.ui.theme.tabularNumbers
+import java.time.YearMonth
 import kotlin.math.abs
 
 @Composable
 fun ChartsScreen(
     uiState: ChartsUiState,
-    showSettingsDot: Boolean,
     onPeriodSelected: (ChartPeriod) -> Unit,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectMonth: (YearMonth) -> Unit,
     onFocusSelected: (ChartFocus) -> Unit,
     onCategorySelected: (String?) -> Unit,
     onDaySelected: (String) -> Unit,
-    onFlowPointSelected: (String) -> Unit,
     onTransactionClick: (Transaction) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -67,6 +70,11 @@ fun ChartsScreen(
     val colors = PlatitalkTheme.colors
     val haptics = LocalPlatitalkHaptics.current
     val stats = uiState.stats
+    val periodSubtitle = if (uiState.period == ChartPeriod.MONTH) {
+        Formatters.formatMonthLabel(uiState.selectedMonth)
+    } else {
+        uiState.period.label
+    }
 
     LazyColumn(
         modifier = modifier
@@ -80,7 +88,7 @@ fun ChartsScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item(key = "charts_header") {
+        item(key = "charts_header", contentType = "header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -108,22 +116,12 @@ fun ChartsScreen(
                         tint = colors.inkPrimary,
                         modifier = Modifier.size(18.dp)
                     )
-                    if (showSettingsDot) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 8.dp, end = 8.dp)
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(colors.income)
-                        )
-                    }
                 }
             }
         }
 
-        // Period & Focus segmented pills
-        item(key = "charts_filters") {
+        // Period, optional Month selector & Focus segmented pills
+        item(key = "charts_filters", contentType = "filters") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SlidingSegmentedControl(
                     options = ChartPeriod.entries,
@@ -131,6 +129,14 @@ fun ChartsScreen(
                     labelProvider = { it.label },
                     onSelect = onPeriodSelected
                 )
+                AnimatedVisibility(visible = uiState.period == ChartPeriod.MONTH) {
+                    MonthSelectorPill(
+                        selectedMonth = uiState.selectedMonth,
+                        onPreviousMonth = onPreviousMonth,
+                        onNextMonth = onNextMonth,
+                        canGoNext = uiState.canGoNextMonth
+                    )
+                }
                 SlidingSegmentedControl(
                     options = ChartFocus.entries,
                     selected = uiState.focus,
@@ -141,7 +147,7 @@ fun ChartsScreen(
         }
 
         // 1. 2x2 KPI Grid
-        item(key = "kpi_grid") {
+        item(key = "kpi_grid", contentType = "kpi_grid") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -173,7 +179,7 @@ fun ChartsScreen(
                     KpiCard(
                         title = "Balance del período",
                         value = Formatters.formatAmount(stats.periodBalance, showPlus = true),
-                        subtitle = uiState.period.label,
+                        subtitle = periodSubtitle,
                         valueIsIncome = stats.periodBalance > 0,
                         modifier = Modifier.weight(1f)
                     )
@@ -359,60 +365,101 @@ fun ChartsScreen(
             }
         }
 
-        // 4. Cumulative Flow Area Curve
-        item(key = "area_flow_module") {
+        // 4. Monthly Balances Overview (tap any month to filter)
+        item(key = "monthly_summary_module", contentType = "monthly_summary") {
             LiquidGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(18.dp)
             ) {
-                val selectedPoint = stats.flowPoints.firstOrNull { it.date == uiState.selectedFlowDate }
-                    ?: stats.flowPoints.lastOrNull()
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "Flujo acumulado",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.inkPrimary
-                        )
-                        if (selectedPoint != null) {
-                            Text(
-                                text = "Saldo al ${selectedPoint.label}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.inkSecondary
-                            )
-                        }
-                    }
-                    if (selectedPoint != null) {
-                        Text(
-                            text = Formatters.formatAmount(selectedPoint.cumulativeBalance, showPlus = true),
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold).tabularNumbers(),
-                            color = if (selectedPoint.cumulativeBalance > 0) colors.income else colors.inkPrimary
-                        )
-                    }
+                    Text(
+                        text = "Balances mensuales",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.inkPrimary
+                    )
+                    Text(
+                        text = "${stats.monthlySummaries.size} ${if (stats.monthlySummaries.size == 1) "mes" else "meses"}",
+                        style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                        color = colors.inkSecondary
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                if (stats.flowPoints.isEmpty()) {
+                if (stats.monthlySummaries.isEmpty()) {
                     Text(
-                        text = "Sin datos de flujo en este período",
+                        text = "Aún no hay balances mensuales registrados",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.inkSecondary
                     )
                 } else {
-                    AreaFlowCanvas(
-                        points = stats.flowPoints,
-                        selectedDate = selectedPoint?.date,
-                        onSelectPoint = { pt ->
-                            haptics.tick()
-                            onFlowPointSelected(pt)
+                    stats.monthlySummaries.forEachIndexed { idx, summary ->
+                        val isCurrentSelected = uiState.period == ChartPeriod.MONTH &&
+                            uiState.selectedMonth == summary.yearMonth
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .then(
+                                    if (isCurrentSelected) Modifier.background(colors.glassLensBg) else Modifier
+                                )
+                                .clickable {
+                                    haptics.tick()
+                                    onSelectMonth(summary.yearMonth)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = summary.label,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = if (isCurrentSelected) FontWeight.SemiBold else FontWeight.Medium
+                                    ),
+                                    color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = Formatters.formatSignedIncome(summary.income),
+                                        style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                                        color = colors.income
+                                    )
+                                    Text(
+                                        text = "·",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.inkSecondary
+                                    )
+                                    Text(
+                                        text = Formatters.formatSignedExpense(summary.expense),
+                                        style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                                        color = colors.inkSecondary
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = Formatters.formatAmount(summary.net, showPlus = true),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ).tabularNumbers(),
+                                color = if (summary.net > 0) colors.income else colors.inkPrimary
+                            )
                         }
-                    )
+
+                        if (idx < stats.monthlySummaries.lastIndex) {
+                            GlassHairlineHorizontal(modifier = Modifier.padding(horizontal = 10.dp))
+                        }
+                    }
                 }
             }
         }

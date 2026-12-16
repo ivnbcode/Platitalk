@@ -92,8 +92,8 @@ fun FloatingPillDock(
             val animatedPos by animateFloatAsState(
                 targetValue = selectedIndex.toFloat(),
                 animationSpec = spring(
-                    dampingRatio = 0.82f,
-                    stiffness = 440f
+                    dampingRatio = 0.78f,
+                    stiffness = 380f
                 ),
                 label = "dock_indicator_pos"
             )
@@ -109,11 +109,14 @@ fun FloatingPillDock(
                 )
             }
 
-            // Pure GPU-translated translucent liquid crystal active lens (zero relayout at 120 Hz)
+            // Pure GPU-translated translucent liquid crystal active lens with elastic stretch at 120 Hz
             Box(
                 modifier = Modifier
                     .graphicsLayer {
+                        val travel = kotlin.math.abs(animatedPos - selectedIndex.toFloat()).coerceIn(0f, 1f)
                         translationX = animatedPos * tabWidthPx
+                        scaleX = 1f + (travel * 0.075f)
+                        scaleY = 1f - (travel * 0.035f)
                     }
                     .width(tabWidth)
                     .fillMaxHeight()

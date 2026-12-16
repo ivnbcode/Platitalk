@@ -53,7 +53,6 @@ import com.platitalk.app.ui.theme.tabularNumbers
 @Composable
 fun SearchScreen(
     uiState: SearchUiState,
-    showSettingsDot: Boolean,
     onQueryChanged: (String) -> Unit,
     onFilterSelected: (TransactionFilter) -> Unit,
     onCategoryToggled: (String?) -> Unit,
@@ -106,16 +105,6 @@ fun SearchScreen(
                         tint = colors.inkPrimary,
                         modifier = Modifier.size(18.dp)
                     )
-                    if (showSettingsDot) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 8.dp, end = 8.dp)
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(colors.income)
-                        )
-                    }
                 }
             }
         }

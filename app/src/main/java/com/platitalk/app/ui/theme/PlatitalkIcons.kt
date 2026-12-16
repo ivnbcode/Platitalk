@@ -211,6 +211,14 @@ object PlatitalkIcons {
         }
     }
 
+    val ChevronLeft: ImageVector by lazy {
+        icon("ChevronLeft") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(14.5f, 6.5f); lineTo(9f, 12f); lineTo(14.5f, 17.5f)
+            }
+        }
+    }
+
     val ChevronRight: ImageVector by lazy {
         icon("ChevronRight") {
             path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {

@@ -6,7 +6,7 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
 
 ## Descargar Platitalk
 
-[Descargar Platitalk para Android (APK · v1.4.0)](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.4.0.apk)
+[Descargar Platitalk para Android (APK · v1.5.0)](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.5.0.apk)
 
 > Compatible con Android 8 o superior. Tus datos se quedan únicamente en tu teléfono y, a partir de esta versión, la propia app te avisa cuando haya actualizaciones para descargarlas e instalarlas desde ahí.
 
@@ -52,9 +52,9 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
   - *"suscripción de torbox de 10595 todos los 12"*
 - Toca cualquier movimiento guardado para editarlo, cambiar su categoría (incluso usando emojis como `🍞`), ignorarlo del balance o eliminarlo.
 
-### 2. Revisa tus gráficos
-- Entra a la pestaña **Gráficos** para ver tu promedio diario, el mayor movimiento, tu categoría principal y el balance del período.
-- Filtra por **Todo**, **3 días** o **Hoy**, y toca cualquier parte del gráfico para ver el detalle de esos movimientos.
+### 2. Revisa tus balances mensuales y gráficos
+- En **Inicio** y **Gráficos** puedes navegar mes a mes (`‹ Mes ›`) o ver todo tu historial.
+- Entra a la pestaña **Gráficos** para ver tu promedio diario, el mayor movimiento, tu categoría principal, el balance del período y la tabla de **Balances mensuales**; filtra por **Mes**, **Todo**, **3 días** o **Hoy**, y toca cualquier categoría o mes para ver el detalle.
 
 ### 3. Configura a tu gusto en Ajustes
 - **Tema, transparencia y háptica:** elige entre **Sistema** (se adapta automáticamente al modo claro u oscuro de tu celular), **Porcelana** (claro) o **Grafito** (oscuro), ajusta la intensidad del efecto de vidrio (*Sutil*, *Equilibrado* o *Intenso*) y activa o desactiva la respuesta háptica táctil.

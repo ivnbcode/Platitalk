@@ -1,6 +1,6 @@
 {
-  "versionCode": 8,
-  "versionName": "1.4.0",
-  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.4.0.apk",
-  "changelog": "Soporte para coloquialismos costeños y colombianos de dinero (barras, lucas, medio palo, palo y medio, melón, quinas, gambas, billetes nombrados y vocabulario Caribe), feedback háptico táctil al navegar, registrar y dictar (configurable en Ajustes), y mayor transparencia cristalina en Liquid Glass."
+  "versionCode": 9,
+  "versionName": "1.5.0",
+  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.5.0.apk",
+  "changelog": "Respuesta háptica recalibrada (sutil pero claramente perceptible), animaciones y deslizamientos más fluidos a 120 Hz con estiramiento elástico, cristal líquido más transparente con refracción óptica real, filtro y balances mensuales en Inicio y Gráficos, eliminación de la pestaña/módulo de Flujo y limpieza del botón de Ajustes."
 }

@@ -1,8 +1,16 @@
 package com.platitalk.app.ui.theme
 
+import android.graphics.RuntimeShader
+import android.os.Build
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.InteractionSource
@@ -23,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,6 +42,9 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Sibling architectural backdrop haze source for cards & in-scroll glass surfaces.
@@ -48,13 +60,54 @@ val LocalBackdropHazeState = compositionLocalOf<HazeState?> { null }
 val LocalContentHazeState = compositionLocalOf<HazeState?> { null }
 
 /**
+ * Monochrome AGSL lens-refraction caustic shader (Android 13+ / API 33+).
+ * Adds an organic curved-glass rim dispersion & internal light meniscus without neon colors.
+ */
+private const val LIQUID_LENS_CAUSTIC_AGSL = """
+    uniform float2 uSize;
+    uniform float uIsDark;
+    uniform float uStrength;
+
+    half4 main(float2 fragCoord) {
+        float2 uv = fragCoord / max(uSize, float2(1.0, 1.0));
+        float2 p = uv * 2.0 - 1.0;
+
+        // Distance from edges for curved glass meniscus refraction
+        float edgeX = 1.0 - abs(p.x);
+        float edgeY = 1.0 - abs(p.y);
+        float edgeDist = min(edgeX, edgeY);
+        float meniscus = smoothstep(0.32, 0.0, edgeDist);
+
+        // Directional top-left skylight + subtle bottom-right bounce
+        float topLeft = clamp((1.0 - uv.x * 0.72) * (1.0 - uv.y * 1.15), 0.0, 1.0);
+        float bottomRight = clamp(uv.x * 0.65 * uv.y * 0.95, 0.0, 1.0);
+
+        float alpha = (meniscus * (0.20 * topLeft + 0.11 * bottomRight) + pow(topLeft, 2.2) * 0.14) * uStrength;
+        alpha *= (uIsDark > 0.5) ? 0.42 : 0.85;
+
+        return half4(1.0, 1.0, 1.0, clamp(alpha, 0.0, 0.45));
+    }
+"""
+
+/**
  * Renders the silent, museum-grade architectural light field behind the entire app.
  * Pure monochrome stone/alabaster (Porcelana) or titanium/slate (Grafito) — zero neon.
- * Provides real optical luminance depth so Liquid Glass cards refract smoothly.
+ * Subtle slow atmospheric drift makes Liquid Glass surfaces visibly refract light in real time.
  */
 @Composable
 fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
     val colors = PlatitalkTheme.colors
+    val infiniteTransition = rememberInfiniteTransition(label = "liquid_backdrop_drift")
+    val phase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 22_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "liquid_backdrop_phase"
+    )
+
     Canvas(
         modifier = modifier
             .fillMaxSize()
@@ -70,38 +123,43 @@ fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
     ) {
         val w = size.width
         val h = size.height
+        val dx = cos(phase) * w * 0.06f
+        val dy = sin(phase) * h * 0.04f
 
         // Upper-right diffused architectural skylight
+        val c1 = Offset(w * 0.80f + dx, h * 0.14f + dy)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(colors.atmosphereLightPrimary, Color.Transparent),
-                center = Offset(w * 0.82f, h * 0.14f),
-                radius = w * 0.85f
+                center = c1,
+                radius = w * 0.88f
             ),
-            radius = w * 0.85f,
-            center = Offset(w * 0.82f, h * 0.14f)
+            radius = w * 0.88f,
+            center = c1
         )
 
         // Mid-left cool architectural mineral mist
+        val c2 = Offset(w * 0.14f - dx * 0.85f, h * 0.48f - dy * 0.7f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(colors.atmosphereLightSecondary, Color.Transparent),
-                center = Offset(w * 0.12f, h * 0.48f),
-                radius = w * 0.90f
+                center = c2,
+                radius = w * 0.92f
             ),
-            radius = w * 0.90f,
-            center = Offset(w * 0.12f, h * 0.48f)
+            radius = w * 0.92f,
+            center = c2
         )
 
         // Lower-right warm stone/obsidian bounce light (enhances FloatingPillDock refraction)
+        val c3 = Offset(w * 0.76f + dy * 0.6f, h * 0.86f - dx * 0.5f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(colors.atmosphereLightTertiary, Color.Transparent),
-                center = Offset(w * 0.78f, h * 0.86f),
-                radius = w * 0.80f
+                center = c3,
+                radius = w * 0.82f
             ),
-            radius = w * 0.80f,
-            center = Offset(w * 0.78f, h * 0.86f)
+            radius = w * 0.82f,
+            center = c3
         )
     }
 }
@@ -109,8 +167,8 @@ fun LiquidGlassBackdrop(modifier: Modifier = Modifier) {
 /**
  * True Apple Liquid Glass surface modifier:
  * - Real GPU RenderEffect blur (Android 12+) & optical translucent fallback (Android 8–11)
- * - Top liquid caustic sheen + subtle vertical refraction depth
- * - Diagonal 3-stop specular rim light (1.dp) + soft bottom bounce
+ * - Ultra-transparent tint with top liquid caustic sheen + AGSL edge meniscus refraction (API 33+)
+ * - Diagonal 4-stop specular rim light + soft inner depth bevel
  * - Optional neutral ambient elevation shadow
  * - Zero per-frame allocations via remember + drawWithCache for 120 Hz fluidity
  */
@@ -131,12 +189,12 @@ fun Modifier.liquidGlass(
 
     val baseFillColor = if (strong) colors.glassBgStrong else colors.glassBg
     val fillColor = if (liveContentBlur && !strong) {
-        baseFillColor.copy(alpha = (baseFillColor.alpha * 0.62f).coerceIn(0.14f, 0.34f))
+        baseFillColor.copy(alpha = (baseFillColor.alpha * 0.55f).coerceIn(0.07f, 0.22f))
     } else {
         baseFillColor
     }
     val blurRadius = if (liveContentBlur) {
-        (intensity.blurDp + 4f).dp
+        (intensity.blurDp + 6f).dp
     } else {
         intensity.blurDp.dp
     }
@@ -146,7 +204,7 @@ fun Modifier.liquidGlass(
             backgroundColor = colors.bgCanvas,
             tint = HazeTint(color = fillColor),
             blurRadius = blurRadius,
-            noiseFactor = 0.018f
+            noiseFactor = 0.012f
         )
     }
 
@@ -172,24 +230,37 @@ fun Modifier.liquidGlass(
 
     blurred.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
-        val borderWidthPx = 1.15.dp.toPx()
-        val innerStrokePx = 0.65.dp.toPx()
+        val borderWidthPx = 1.25.dp.toPx()
+        val innerStrokePx = 0.70.dp.toPx()
 
         // Top liquid caustic sheen (light catching the upper curve of transparent crystal)
         val topSheenBrush = Brush.verticalGradient(
             0.0f to colors.glassInnerSheen,
-            0.34f to colors.glassInnerSheen.copy(alpha = colors.glassInnerSheen.alpha * 0.24f),
-            0.70f to Color.Transparent,
-            1.0f to colors.glassBase.copy(alpha = if (colors.isDark) 0.06f else 0.16f),
+            0.28f to colors.glassInnerSheen.copy(alpha = colors.glassInnerSheen.alpha * 0.22f),
+            0.72f to Color.Transparent,
+            1.0f to colors.glassBase.copy(alpha = if (colors.isDark) 0.07f else 0.14f),
             startY = 0f,
             endY = size.height
         )
 
+        // Optional AGSL curved-lens meniscus caustic on Android 13+
+        val agslCausticBrush = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && size.width > 0f && size.height > 0f) {
+            runCatching {
+                val shader = RuntimeShader(LIQUID_LENS_CAUSTIC_AGSL)
+                shader.setFloatUniform("uSize", size.width, size.height)
+                shader.setFloatUniform("uIsDark", if (colors.isDark) 1f else 0f)
+                shader.setFloatUniform("uStrength", intensity.specularStrength)
+                ShaderBrush(shader)
+            }.getOrNull()
+        } else {
+            null
+        }
+
         // Diagonal specular rim highlight simulating real curved glass refraction
         val rimLightBrush = Brush.linearGradient(
             0.0f to colors.glassSpecularBright,
-            0.26f to colors.glassSpecularMid,
-            0.60f to colors.glassBorder.copy(alpha = colors.glassBorder.alpha * 0.48f),
+            0.24f to colors.glassSpecularMid,
+            0.58f to colors.glassBorder.copy(alpha = colors.glassBorder.alpha * 0.42f),
             1.0f to colors.glassSpecularBottom,
             start = Offset(0f, 0f),
             end = Offset(size.width, size.height)
@@ -197,9 +268,9 @@ fun Modifier.liquidGlass(
 
         // Subtle dark/light micro-bevel for crisp edge separation on Porcelana & Grafito
         val outerHairlineColor = if (colors.isDark) {
-            Color.Black.copy(alpha = 0.30f)
+            Color.Black.copy(alpha = 0.26f)
         } else {
-            colors.inkPrimary.copy(alpha = 0.055f)
+            colors.inkPrimary.copy(alpha = 0.05f)
         }
 
         val clipPath = when (outline) {
@@ -209,8 +280,11 @@ fun Modifier.liquidGlass(
         }
 
         onDrawWithContent {
-            // 1. Liquid caustic surface wash beneath foreground text/icons
+            // 1. Liquid caustic surface wash + AGSL edge meniscus beneath foreground text/icons
             drawPath(path = clipPath, brush = topSheenBrush)
+            if (agslCausticBrush != null) {
+                drawPath(path = clipPath, brush = agslCausticBrush)
+            }
 
             // 2. Content inside the glass
             drawContent()

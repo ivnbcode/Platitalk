@@ -13,9 +13,9 @@ enum class GlassIntensity(
     val darkAlpha: Float,
     val specularStrength: Float
 ) {
-    SUTIL("Sutil", 18f, 0.18f, 0.18f, 0.85f),
-    EQUILIBRADO("Equilibrado", 28f, 0.28f, 0.26f, 1.0f),
-    INTENSO("Intenso", 40f, 0.44f, 0.42f, 1.0f)
+    SUTIL("Sutil", 16f, 0.10f, 0.10f, 0.90f),
+    EQUILIBRADO("Equilibrado", 24f, 0.16f, 0.15f, 1.0f),
+    INTENSO("Intenso", 34f, 0.28f, 0.26f, 1.0f)
 }
 
 /**

@@ -3,6 +3,7 @@ package com.platitalk.app.ui.theme
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -14,6 +15,7 @@ object Formatters {
     })
     private val shortDateFormatter = DateTimeFormatter.ofPattern("d MMM", spanishLocale)
     private val fullDateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", spanishLocale)
+    private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", spanishLocale)
 
     fun formatAmount(amount: Long, showPlus: Boolean = false): String {
         val sign = when {
@@ -53,5 +55,10 @@ object Formatters {
     fun formatShortDayLabel(isoDate: String): String {
         val date = runCatching { LocalDate.parse(isoDate) }.getOrNull() ?: return isoDate
         return date.format(shortDateFormatter)
+    }
+
+    fun formatMonthLabel(yearMonth: YearMonth): String {
+        val raw = yearMonth.format(monthYearFormatter)
+        return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(spanishLocale) else it.toString() }
     }
 }

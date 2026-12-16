@@ -10,14 +10,17 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -200,16 +203,16 @@ private fun PlatitalkRoot(
     var editingSubscription by remember { mutableStateOf<Subscription?>(null) }
     var showNewSubscriptionSheet by remember { mutableStateOf(false) }
 
-    val showSettingsDot = homeState.remindersActive || updateState.activeUpdateInfo != null
     val isAnySheetOpen = showVoiceSheet ||
         editingTransaction != null ||
         showNewSubscriptionSheet ||
         editingSubscription != null ||
         (updateState.showSheet && updateState.activeUpdateInfo != null)
 
+    val supportsHardwareBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val sheetBackdropBlur by animateDpAsState(
-        targetValue = if (isAnySheetOpen) 10.dp else 0.dp,
-        animationSpec = tween(durationMillis = 180),
+        targetValue = if (isAnySheetOpen && supportsHardwareBlur) 10.dp else 0.dp,
+        animationSpec = tween(durationMillis = 160),
         label = "sheet_backdrop_blur"
     )
 
@@ -262,10 +265,29 @@ private fun PlatitalkRoot(
                     .fillMaxSize()
                     .hazeSource(state = contentHazeState, zIndex = 1f)
             ) {
-                Crossfade(
-                    targetState = if (showSettings) "SETTINGS" else selectedTab.name,
-                    animationSpec = tween(durationMillis = 170),
-                    label = "screen_crossfade"
+                val activeDestination = if (showSettings) "SETTINGS" else selectedTab.name
+                AnimatedContent(
+                    targetState = activeDestination,
+                    transitionSpec = {
+                        val order = mapOf(
+                            PlatitalkTab.HOME.name to 0,
+                            PlatitalkTab.CHARTS.name to 1,
+                            PlatitalkTab.SEARCH.name to 2,
+                            "SETTINGS" to 3
+                        )
+                        val from = order[initialState] ?: 0
+                        val to = order[targetState] ?: 0
+                        if (targetState == "SETTINGS" || initialState == "SETTINGS") {
+                            val dir = if (targetState == "SETTINGS") 1 else -1
+                            (fadeIn(tween(180)) + slideInHorizontally(tween(210)) { (it * 0.08f * dir).toInt() }) togetherWith
+                                (fadeOut(tween(140)) + slideOutHorizontally(tween(180)) { (-it * 0.05f * dir).toInt() })
+                        } else {
+                            val dir = if (to >= from) 1 else -1
+                            (fadeIn(tween(170)) + slideInHorizontally(tween(200)) { (it * 0.07f * dir).toInt() }) togetherWith
+                                (fadeOut(tween(130)) + slideOutHorizontally(tween(170)) { (-it * 0.05f * dir).toInt() })
+                        }
+                    },
+                    label = "screen_transition"
                 ) { destination ->
                     when (destination) {
                         "SETTINGS" -> SettingsScreen(
@@ -294,19 +316,19 @@ private fun PlatitalkRoot(
 
                         PlatitalkTab.CHARTS.name -> ChartsScreen(
                             uiState = chartsState,
-                            showSettingsDot = showSettingsDot,
                             onPeriodSelected = chartsViewModel::onPeriodSelected,
+                            onPreviousMonth = chartsViewModel::onPreviousMonth,
+                            onNextMonth = chartsViewModel::onNextMonth,
+                            onSelectMonth = chartsViewModel::onSelectMonth,
                             onFocusSelected = chartsViewModel::onFocusSelected,
                             onCategorySelected = chartsViewModel::onCategorySelected,
                             onDaySelected = chartsViewModel::onDaySelected,
-                            onFlowPointSelected = chartsViewModel::onFlowPointSelected,
                             onTransactionClick = { editingTransaction = it },
                             onSettingsClick = { showSettings = true }
                         )
 
                         PlatitalkTab.SEARCH.name -> SearchScreen(
                             uiState = searchState,
-                            showSettingsDot = showSettingsDot,
                             onQueryChanged = searchViewModel::onQueryChanged,
                             onFilterSelected = searchViewModel::onFilterSelected,
                             onCategoryToggled = searchViewModel::onCategoryToggled,
@@ -318,6 +340,9 @@ private fun PlatitalkRoot(
                         else -> HomeScreen(
                             uiState = homeState,
                             updateState = updateState,
+                            onPreviousMonth = homeViewModel::onPreviousMonth,
+                            onNextMonth = homeViewModel::onNextMonth,
+                            onToggleAllTime = homeViewModel::onToggleAllTime,
                             onFilterSelected = homeViewModel::onFilterSelected,
                             onNlpInputChanged = homeViewModel::onNlpInputChanged,
                             onSubmitNlp = homeViewModel::submitNaturalLanguageInput,
