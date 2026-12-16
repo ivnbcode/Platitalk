@@ -50,6 +50,7 @@ import com.platitalk.app.ui.components.SlidingSegmentedControl
 import com.platitalk.app.ui.components.UpdateAvailableBanner
 import com.platitalk.app.ui.components.UpdateUiState
 import com.platitalk.app.ui.theme.Formatters
+import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
@@ -71,9 +72,16 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
+    val haptics = LocalPlatitalkHaptics.current
 
     LaunchedEffect(uiState.statusBanner) {
-        if (uiState.statusBanner != null) {
+        val msg = uiState.statusBanner
+        if (msg != null) {
+            if (msg.startsWith("No se ", ignoreCase = true)) {
+                haptics.warning()
+            } else {
+                haptics.success()
+            }
             delay(2800)
             onDismissBanner()
         }
@@ -108,7 +116,10 @@ fun HomeScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
-                        .clickable { onBellClick() },
+                        .clickable {
+                            haptics.navClick()
+                            onBellClick()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -377,7 +388,10 @@ fun HomeScreen(
             ) { group ->
                 DayGroupCard(
                     group = group,
-                    onTransactionClick = onTransactionClick
+                    onTransactionClick = { tx ->
+                        haptics.navClick()
+                        onTransactionClick(tx)
+                    }
                 )
             }
         }

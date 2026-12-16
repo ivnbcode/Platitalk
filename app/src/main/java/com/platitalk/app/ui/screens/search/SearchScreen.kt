@@ -44,6 +44,7 @@ import com.platitalk.app.ui.components.LiquidGlassCard
 import com.platitalk.app.ui.components.SlidingSegmentedControl
 import com.platitalk.app.ui.screens.home.DayTransactionGroup
 import com.platitalk.app.ui.theme.Formatters
+import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
@@ -62,6 +63,7 @@ fun SearchScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
+    val haptics = LocalPlatitalkHaptics.current
 
     LazyColumn(
         modifier = modifier
@@ -92,7 +94,10 @@ fun SearchScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
-                        .clickable { onSettingsClick() },
+                        .clickable {
+                            haptics.navClick()
+                            onSettingsClick()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -188,13 +193,19 @@ fun SearchScreen(
                     CategoryFilterPill(
                         label = "Todas",
                         selected = allSelected,
-                        onClick = { onCategoryToggled(null) }
+                        onClick = {
+                            haptics.tick()
+                            onCategoryToggled(null)
+                        }
                     )
                     uiState.categories.forEach { category ->
                         CategoryFilterPill(
                             label = category,
                             selected = uiState.selectedCategory == category,
-                            onClick = { onCategoryToggled(category) }
+                            onClick = {
+                                haptics.tick()
+                                onCategoryToggled(category)
+                            }
                         )
                     }
                 }
@@ -228,7 +239,10 @@ fun SearchScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .border(0.75.dp, colors.hairline, CircleShape)
-                                .clickable { onClearAll() }
+                                .clickable {
+                                    haptics.tick()
+                                    onClearAll()
+                                }
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
@@ -275,7 +289,10 @@ fun SearchScreen(
             ) { group ->
                 SearchDayGroupCard(
                     group = group,
-                    onTransactionClick = onTransactionClick
+                    onTransactionClick = { tx ->
+                        haptics.navClick()
+                        onTransactionClick(tx)
+                    }
                 )
             }
         }

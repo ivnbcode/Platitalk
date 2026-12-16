@@ -135,8 +135,9 @@ fun UpdateBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.glassBgStrong,
+        containerColor = colors.glassSheetBg,
         contentColor = colors.inkPrimary,
+        scrimColor = colors.glassSheetScrim,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(

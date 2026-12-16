@@ -13,9 +13,9 @@ enum class GlassIntensity(
     val darkAlpha: Float,
     val specularStrength: Float
 ) {
-    SUTIL("Sutil", 16f, 0.36f, 0.34f, 0.72f),
-    EQUILIBRADO("Equilibrado", 26f, 0.48f, 0.46f, 0.92f),
-    INTENSO("Intenso", 38f, 0.62f, 0.62f, 1.0f)
+    SUTIL("Sutil", 18f, 0.18f, 0.18f, 0.85f),
+    EQUILIBRADO("Equilibrado", 28f, 0.28f, 0.26f, 1.0f),
+    INTENSO("Intenso", 40f, 0.44f, 0.42f, 1.0f)
 }
 
 /**
@@ -32,5 +32,6 @@ data class ReminderConfig(
 data class UserPreferences(
     val themeMode: AppThemeMode = AppThemeMode.SISTEMA,
     val glassIntensity: GlassIntensity = GlassIntensity.EQUILIBRADO,
+    val hapticsEnabled: Boolean = true,
     val reminderConfig: ReminderConfig = ReminderConfig()
 )

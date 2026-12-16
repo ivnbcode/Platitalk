@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
 
@@ -47,6 +48,7 @@ fun <T> SlidingSegmentedControl(
 ) {
     if (options.isEmpty()) return
     val colors = PlatitalkTheme.colors
+    val haptics = LocalPlatitalkHaptics.current
     val density = LocalDensity.current
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
 
@@ -95,9 +97,9 @@ fun <T> SlidingSegmentedControl(
                     spotColor = colors.glassShadow
                 )
                 .clip(CircleShape)
-                .background(colors.glassBgStrong)
+                .background(colors.glassLensBg)
                 .background(thumbSheenBrush)
-                .border(0.9.dp, thumbBorderBrush, CircleShape)
+                .border(0.95.dp, thumbBorderBrush, CircleShape)
         )
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -112,7 +114,10 @@ fun <T> SlidingSegmentedControl(
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null
-                        ) { onSelect(option) },
+                        ) {
+                            if (!isSelected) haptics.tick()
+                            onSelect(option)
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

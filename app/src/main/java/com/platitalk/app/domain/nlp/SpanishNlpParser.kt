@@ -42,12 +42,18 @@ object SpanishNlpParser {
 
     private val incomeKeywords = listOf(
         "recibi", "me pagaron", "ingreso", "ingresos", "subsidio", "salario", "sueldo",
-        "gane", "me consignaron", "consignacion", "nomina", "me transfirieron",
-        "me devolvieron", "reembolso", "cobre", "bono", "prima", "me entro", "vendi", "venta"
+        "gane", "me gane", "me consignaron", "consignacion", "nomina", "me transfirieron",
+        "me devolvieron", "reembolso", "cobre", "bono", "prima", "me entro", "me entraron",
+        "vendi", "venta", "me cayo", "me cayeron", "me cuadre", "me rebusque", "rebusque",
+        "me dieron la liga", "me dieron liga", "me pasaron", "me giraron", "me mandaron",
+        "me tiraron", "me soltaron", "quincena"
     )
 
     private val expenseResetKeywords = listOf(
-        "gaste", "me gaste", "compre", "pague", "gasto", "egreso", "me costo", "costo", "salio en"
+        "gaste", "me gaste", "compre", "pague", "gasto", "egreso", "me costo", "costo", "salio en",
+        "me baje de", "me baje", "solte", "me clavaron", "me clavo", "me tumbo", "me tumbaron",
+        "puse pa", "puse para", "di de liga", "di liga", "me comi", "me tome", "me bebi",
+        "cogi", "me cogi", "eche", "le eche", "abone"
     )
 
     private val recurrencePatterns = listOf(
@@ -75,14 +81,40 @@ object SpanishNlpParser {
         wordRegex("""me\s+consignaron"""),
         wordRegex("""me\s+transfirieron"""),
         wordRegex("""me\s+devolvieron"""),
+        wordRegex("""me\s+entraron"""),
         wordRegex("""me\s+entr[oó]"""),
+        wordRegex("""me\s+cayeron"""),
+        wordRegex("""me\s+cay[oó]"""),
+        wordRegex("""me\s+cuadr[eé]"""),
+        wordRegex("""me\s+pasaron"""),
+        wordRegex("""me\s+giraron"""),
+        wordRegex("""me\s+mandaron"""),
+        wordRegex("""me\s+tiraron"""),
+        wordRegex("""me\s+soltaron"""),
+        wordRegex("""me\s+gan[eé]"""),
+        wordRegex("""me\s+dieron"""),
+        wordRegex("""me\s+baj[eé]\s+de"""),
+        wordRegex("""me\s+baj[eé]"""),
+        wordRegex("""solt[eé]"""),
+        wordRegex("""me\s+clavaron"""),
+        wordRegex("""me\s+clav[oó]"""),
+        wordRegex("""me\s+tumbaron"""),
+        wordRegex("""me\s+tumb[oó]"""),
+        wordRegex("""me\s+com[ií]"""),
+        wordRegex("""me\s+tom[eé]"""),
+        wordRegex("""me\s+beb[ií]"""),
+        wordRegex("""me\s+cog[ií]"""),
+        wordRegex("""cog[ií]"""),
+        wordRegex("""le\s+ech[eé]"""),
+        wordRegex("""ech[eé]"""),
+        wordRegex("""abon[eé]"""),
         wordRegex("""gan[eé]"""),
         wordRegex("""cobr[eé]"""),
         wordRegex("""me\s+cost[oó]"""),
         wordRegex("""cost[oó]"""),
         wordRegex("""se\s+fue"""),
+        wordRegex("""puse\s+pa'?"""),
         wordRegex("""puse"""),
-        wordRegex("""ech[eé]"""),
         wordRegex("""di"""),
         wordRegex("""tambi[eé]n"""),
         wordRegex("""adem[aá]s"""),
@@ -90,6 +122,13 @@ object SpanishNlpParser {
         wordRegex("""despu[eé]s"""),
         wordRegex("""por\s+valor\s+de"""),
         wordRegex("""valor\s+de"""),
+        wordRegex("""de\s+plata"""),
+        wordRegex("""plata"""),
+        wordRegex("""platirri"""),
+        wordRegex("""billullo"""),
+        wordRegex("""biyuyo"""),
+        wordRegex("""marmaja"""),
+        wordRegex("""pesares"""),
         wordRegex("""pesos"""),
         wordRegex("""cop""")
     )
@@ -117,12 +156,12 @@ object SpanishNlpParser {
     )
 
     private val leadingStopWords = setOf(
-        "en", "de", "del", "por", "para", "un", "una", "unos", "unas",
+        "en", "de", "del", "por", "para", "pa", "pa'", "pal", "un", "una", "unos", "unas",
         "el", "la", "los", "las", "al", "a", "y", "con", "mi", "mis"
     )
 
     private val trailingStopWords = setOf(
-        "en", "de", "del", "por", "para", "a", "con", "y", "el", "la", "un", "una"
+        "en", "de", "del", "por", "para", "pa", "pa'", "pal", "a", "con", "y", "el", "la", "un", "una"
     )
 
     private val emojiRegex = Regex("[\\p{So}\\p{Cn}][\\uFE0E\\uFE0F]?(?:\\u200D[\\p{So}\\p{Cn}][\\uFE0E\\uFE0F]?)*")

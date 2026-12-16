@@ -129,7 +129,12 @@ fun Modifier.liquidGlass(
         LocalBackdropHazeState.current
     }
 
-    val fillColor = if (strong) colors.glassBgStrong else colors.glassBg
+    val baseFillColor = if (strong) colors.glassBgStrong else colors.glassBg
+    val fillColor = if (liveContentBlur && !strong) {
+        baseFillColor.copy(alpha = (baseFillColor.alpha * 0.62f).coerceIn(0.14f, 0.34f))
+    } else {
+        baseFillColor
+    }
     val blurRadius = if (liveContentBlur) {
         (intensity.blurDp + 4f).dp
     } else {
@@ -141,7 +146,7 @@ fun Modifier.liquidGlass(
             backgroundColor = colors.bgCanvas,
             tint = HazeTint(color = fillColor),
             blurRadius = blurRadius,
-            noiseFactor = 0.024f
+            noiseFactor = 0.018f
         )
     }
 
@@ -167,15 +172,15 @@ fun Modifier.liquidGlass(
 
     blurred.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
-        val borderWidthPx = 1.1.dp.toPx()
-        val innerStrokePx = 0.6.dp.toPx()
+        val borderWidthPx = 1.15.dp.toPx()
+        val innerStrokePx = 0.65.dp.toPx()
 
-        // Top liquid caustic sheen (light catching the upper curve of curved glass)
+        // Top liquid caustic sheen (light catching the upper curve of transparent crystal)
         val topSheenBrush = Brush.verticalGradient(
             0.0f to colors.glassInnerSheen,
-            0.38f to colors.glassInnerSheen.copy(alpha = colors.glassInnerSheen.alpha * 0.22f),
-            0.72f to Color.Transparent,
-            1.0f to colors.glassBase.copy(alpha = if (colors.isDark) 0.04f else 0.14f),
+            0.34f to colors.glassInnerSheen.copy(alpha = colors.glassInnerSheen.alpha * 0.24f),
+            0.70f to Color.Transparent,
+            1.0f to colors.glassBase.copy(alpha = if (colors.isDark) 0.06f else 0.16f),
             startY = 0f,
             endY = size.height
         )
@@ -183,8 +188,8 @@ fun Modifier.liquidGlass(
         // Diagonal specular rim highlight simulating real curved glass refraction
         val rimLightBrush = Brush.linearGradient(
             0.0f to colors.glassSpecularBright,
-            0.28f to colors.glassSpecularMid,
-            0.62f to colors.glassBorder.copy(alpha = colors.glassBorder.alpha * 0.45f),
+            0.26f to colors.glassSpecularMid,
+            0.60f to colors.glassBorder.copy(alpha = colors.glassBorder.alpha * 0.48f),
             1.0f to colors.glassSpecularBottom,
             start = Offset(0f, 0f),
             end = Offset(size.width, size.height)
@@ -192,9 +197,9 @@ fun Modifier.liquidGlass(
 
         // Subtle dark/light micro-bevel for crisp edge separation on Porcelana & Grafito
         val outerHairlineColor = if (colors.isDark) {
-            Color.Black.copy(alpha = 0.28f)
+            Color.Black.copy(alpha = 0.30f)
         } else {
-            colors.inkPrimary.copy(alpha = 0.045f)
+            colors.inkPrimary.copy(alpha = 0.055f)
         }
 
         val clipPath = when (outline) {

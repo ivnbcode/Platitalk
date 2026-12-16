@@ -73,6 +73,7 @@ import com.platitalk.app.domain.model.TransactionType
 import com.platitalk.app.domain.nlp.ParsedTransactionDraft
 import com.platitalk.app.domain.nlp.SpanishNlpParser
 import com.platitalk.app.ui.theme.Formatters
+import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.tabularNumbers
@@ -94,6 +95,7 @@ fun VoiceBottomSheet(
 ) {
     val context = LocalContext.current
     val colors = PlatitalkTheme.colors
+    val haptics = LocalPlatitalkHaptics.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var transcript by remember { mutableStateOf("") }
@@ -215,6 +217,7 @@ fun VoiceBottomSheet(
             override fun onReadyForSpeech(params: Bundle?) {
                 isListening = true
                 isSpeechReady = true
+                haptics.voiceStart()
                 statusMessage = if (preferOffline) {
                     "Escuchando… habla ahora"
                 } else {
@@ -225,6 +228,7 @@ fun VoiceBottomSheet(
             override fun onBeginningOfSpeech() {
                 isListening = true
                 isSpeechReady = true
+                haptics.voicePulse()
                 statusMessage = "Capturando voz…"
             }
 
@@ -294,6 +298,7 @@ fun VoiceBottomSheet(
                     showSystemFallbackButton = true
                 }
 
+                haptics.warning()
                 statusMessage = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH ->
                         "No se entendió la frase. Habla más cerca del micrófono o edita abajo."
@@ -329,12 +334,15 @@ fun VoiceBottomSheet(
                 if (bestText.isNotBlank()) {
                     transcript = bestText
                     drafts = parsedDrafts
-                    statusMessage = if (parsedDrafts.isNotEmpty()) {
-                        "${parsedDrafts.size} movimiento(s) detectado(s)"
+                    if (parsedDrafts.isNotEmpty()) {
+                        haptics.tick()
+                        statusMessage = "${parsedDrafts.size} movimiento(s) detectado(s)"
                     } else {
-                        "No se detectó un monto. Ajusta el texto."
+                        haptics.warning()
+                        statusMessage = "No se detectó un monto. Ajusta el texto."
                     }
                 } else {
+                    haptics.warning()
                     statusMessage = "No se entendió la frase. Intenta de nuevo."
                 }
             }
@@ -344,6 +352,9 @@ fun VoiceBottomSheet(
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull { !it.isNullOrBlank() }
                 if (!partial.isNullOrBlank()) {
+                    if (partial != transcript) {
+                        haptics.voicePulse()
+                    }
                     transcript = partial
                     reparse(partial)
                 }
@@ -425,8 +436,9 @@ fun VoiceBottomSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = colors.glassBgStrong,
+        containerColor = colors.glassSheetBg,
         contentColor = colors.inkPrimary,
+        scrimColor = colors.glassSheetScrim,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
@@ -554,6 +566,7 @@ fun VoiceBottomSheet(
                         DraftPreviewRow(
                             draft = draft,
                             onToggleType = {
+                                haptics.tick()
                                 val nextType = if (draft.type == TransactionType.GASTO) {
                                     TransactionType.INGRESO
                                 } else {
@@ -564,6 +577,7 @@ fun VoiceBottomSheet(
                                 }
                             },
                             onToggleRecurring = { enabled ->
+                                haptics.toggle()
                                 val day = draft.recurrenceDayOfMonth
                                     ?: runCatching { LocalDate.parse(draft.date).dayOfMonth }
                                         .getOrDefault(LocalDate.now().dayOfMonth)
@@ -575,6 +589,7 @@ fun VoiceBottomSheet(
                                 }
                             },
                             onRemove = {
+                                haptics.warning()
                                 drafts = drafts.toMutableList().also { it.removeAt(index) }
                             }
                         )
@@ -620,6 +635,7 @@ fun VoiceBottomSheet(
                             else colors.primaryBg.copy(alpha = 0.3f)
                         )
                         .clickable(enabled = drafts.isNotEmpty()) {
+                            haptics.success()
                             destroyRecognizer()
                             onConfirmDrafts(drafts)
                         },

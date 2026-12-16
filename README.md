@@ -6,7 +6,7 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
 
 ## Descargar Platitalk
 
-[Descargar Platitalk para Android (APK · v1.3.0)](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.3.0.apk)
+[Descargar Platitalk para Android (APK · v1.4.0)](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.4.0.apk)
 
 > Compatible con Android 8 o superior. Tus datos se quedan únicamente en tu teléfono y, a partir de esta versión, la propia app te avisa cuando haya actualizaciones para descargarlas e instalarlas desde ahí.
 
@@ -45,9 +45,9 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
 
 ### 1. Registra hablando o escribiendo
 - Toca el botón del **micrófono** abajo a la derecha para dictar, o usa la **barra de texto** en la pantalla de Inicio.
-- Puedes usar expresiones cotidianas como:
+- Puedes usar expresiones cotidianas y coloquiales como:
   - *"hoy me gasté 2000 en transporte y un almuerzo de 15 mil"*
-  - *"ayer pagué gasolina 16.000"*
+  - *"me bajé de 10 barras en almuerzo y medio palo de arriendo"*
   - *"recibí subsidio 117 mil"*
   - *"suscripción de torbox de 10595 todos los 12"*
 - Toca cualquier movimiento guardado para editarlo, cambiar su categoría (incluso usando emojis como `🍞`), ignorarlo del balance o eliminarlo.
@@ -57,7 +57,7 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
 - Filtra por **Todo**, **3 días** o **Hoy**, y toca cualquier parte del gráfico para ver el detalle de esos movimientos.
 
 ### 3. Configura a tu gusto en Ajustes
-- **Tema y estilo:** elige entre **Sistema** (se adapta automáticamente al modo claro u oscuro de tu celular), **Porcelana** (claro) o **Grafito** (oscuro) y ajusta la intensidad del efecto de vidrio (*Sutil*, *Equilibrado* o *Intenso*).
+- **Tema, transparencia y háptica:** elige entre **Sistema** (se adapta automáticamente al modo claro u oscuro de tu celular), **Porcelana** (claro) o **Grafito** (oscuro), ajusta la intensidad del efecto de vidrio (*Sutil*, *Equilibrado* o *Intenso*) y activa o desactiva la respuesta háptica táctil.
 - **Suscripciones recurrentes:** crea, edita o pausa cobros mensuales automáticos.
 - **Recordatorios:** elige tus horarios y días activos, activa el modo inteligente (*solo avisar si no has registrado nada hoy*) y usa la respuesta rápida desde la notificación.
 

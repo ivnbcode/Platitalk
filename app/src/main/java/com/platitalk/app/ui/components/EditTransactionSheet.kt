@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.platitalk.app.domain.model.Transaction
 import com.platitalk.app.domain.model.TransactionType
+import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.tabularNumbers
@@ -58,6 +59,7 @@ fun EditTransactionSheet(
     onDelete: (Transaction) -> Unit
 ) {
     val colors = PlatitalkTheme.colors
+    val haptics = LocalPlatitalkHaptics.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var type by remember(transaction.id) { mutableStateOf(transaction.type) }
@@ -83,8 +85,9 @@ fun EditTransactionSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.glassBgStrong,
+        containerColor = colors.glassSheetBg,
         contentColor = colors.inkPrimary,
+        scrimColor = colors.glassSheetScrim,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
@@ -121,7 +124,10 @@ fun EditTransactionSheet(
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .clickable { onDelete(transaction) }
+                            .clickable {
+                                haptics.warning()
+                                onDelete(transaction)
+                            }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -185,7 +191,10 @@ fun EditTransactionSheet(
                             .clip(CircleShape)
                             .background(if (selected) colors.primaryBg else colors.glassBg)
                             .border(1.dp, if (selected) colors.primaryBg else colors.hairline, CircleShape)
-                            .clickable { category = chip }
+                            .clickable {
+                                haptics.tick()
+                                category = chip
+                            }
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
@@ -243,7 +252,10 @@ fun EditTransactionSheet(
                 }
                 Switch(
                     checked = ignored,
-                    onCheckedChange = { ignored = it },
+                    onCheckedChange = {
+                        haptics.toggle()
+                        ignored = it
+                    },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = colors.primaryInk,
                         checkedTrackColor = colors.primaryBg,
@@ -279,7 +291,10 @@ fun EditTransactionSheet(
                     }
                     Switch(
                         checked = repeatMonthly,
-                        onCheckedChange = { repeatMonthly = it },
+                        onCheckedChange = {
+                            haptics.toggle()
+                            repeatMonthly = it
+                        },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = colors.primaryInk,
                             checkedTrackColor = colors.primaryBg,
@@ -304,6 +319,7 @@ fun EditTransactionSheet(
                     .clip(CircleShape)
                     .background(if (isValid) colors.primaryBg else colors.primaryBg.copy(alpha = 0.3f))
                     .clickable(enabled = isValid) {
+                        haptics.success()
                         val updated = transaction.copy(
                             type = type,
                             description = description.trim(),

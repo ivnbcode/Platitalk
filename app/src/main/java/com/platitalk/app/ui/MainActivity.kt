@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,7 +30,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.platitalk.app.data.local.PreferencesDataStore
@@ -55,7 +58,9 @@ import com.platitalk.app.ui.screens.settings.SettingsViewModel
 import com.platitalk.app.ui.theme.LiquidGlassBackdrop
 import com.platitalk.app.ui.theme.LocalBackdropHazeState
 import com.platitalk.app.ui.theme.LocalContentHazeState
+import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkTheme
+import com.platitalk.app.ui.theme.rememberPlatitalkHaptics
 import com.platitalk.app.ui.theme.resolveIsDarkTheme
 import dagger.hilt.android.AndroidEntryPoint
 import dev.chrisbanes.haze.HazeState
@@ -96,16 +101,20 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
+            val haptics = rememberPlatitalkHaptics(enabled = prefs.hapticsEnabled)
+
             PlatitalkTheme(
                 themeMode = prefs.themeMode,
                 glassIntensity = prefs.glassIntensity
             ) {
-                PlatitalkRoot(
-                    openVoiceFromIntent = openVoiceSignal.value,
-                    onConsumeOpenVoiceIntent = { openVoiceSignal.value = false },
-                    openUpdateFromIntent = openUpdateSignal.value,
-                    onConsumeOpenUpdateIntent = { openUpdateSignal.value = false }
-                )
+                CompositionLocalProvider(LocalPlatitalkHaptics provides haptics) {
+                    PlatitalkRoot(
+                        openVoiceFromIntent = openVoiceSignal.value,
+                        onConsumeOpenVoiceIntent = { openVoiceSignal.value = false },
+                        openUpdateFromIntent = openUpdateSignal.value,
+                        onConsumeOpenUpdateIntent = { openUpdateSignal.value = false }
+                    )
+                }
             }
         }
     }
@@ -192,6 +201,17 @@ private fun PlatitalkRoot(
     var showNewSubscriptionSheet by remember { mutableStateOf(false) }
 
     val showSettingsDot = homeState.remindersActive || updateState.activeUpdateInfo != null
+    val isAnySheetOpen = showVoiceSheet ||
+        editingTransaction != null ||
+        showNewSubscriptionSheet ||
+        editingSubscription != null ||
+        (updateState.showSheet && updateState.activeUpdateInfo != null)
+
+    val sheetBackdropBlur by animateDpAsState(
+        targetValue = if (isAnySheetOpen) 10.dp else 0.dp,
+        animationSpec = tween(durationMillis = 180),
+        label = "sheet_backdrop_blur"
+    )
 
     BackHandler(enabled = showSettings) {
         showSettings = false
@@ -223,7 +243,11 @@ private fun PlatitalkRoot(
         LocalBackdropHazeState provides backdropHazeState,
         LocalContentHazeState provides contentHazeState
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (sheetBackdropBlur > 0.dp) Modifier.blur(sheetBackdropBlur) else Modifier)
+        ) {
             // Layer 1: Architectural diffused light backdrop (haze source for cards & pills)
             LiquidGlassBackdrop(
                 modifier = Modifier
@@ -249,6 +273,7 @@ private fun PlatitalkRoot(
                             updateState = updateState,
                             onThemeModeSelected = settingsViewModel::setThemeMode,
                             onGlassIntensitySelected = settingsViewModel::setGlassIntensity,
+                            onToggleHaptics = settingsViewModel::setHapticsEnabled,
                             onToggleReminders = settingsViewModel::toggleRemindersEnabled,
                             onAddReminderTime = settingsViewModel::addReminderTime,
                             onRemoveReminderTime = settingsViewModel::removeReminderTime,

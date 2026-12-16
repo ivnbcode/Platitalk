@@ -44,6 +44,7 @@ import com.platitalk.app.ui.components.GlassHairlineHorizontal
 import com.platitalk.app.ui.components.LiquidGlassCard
 import com.platitalk.app.ui.components.SlidingSegmentedControl
 import com.platitalk.app.ui.theme.Formatters
+import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
@@ -64,6 +65,7 @@ fun ChartsScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
+    val haptics = LocalPlatitalkHaptics.current
     val stats = uiState.stats
 
     LazyColumn(
@@ -94,7 +96,10 @@ fun ChartsScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
-                        .clickable { onSettingsClick() },
+                        .clickable {
+                            haptics.navClick()
+                            onSettingsClick()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -204,7 +209,10 @@ fun ChartsScreen(
                             breakdowns = stats.categoryBreakdowns,
                             selectedCategory = uiState.selectedCategory,
                             centerLabelDefault = if (uiState.focus == ChartFocus.INCOME) "Ingresos" else "Gastos",
-                            onSelectCategory = onCategorySelected
+                            onSelectCategory = { cat ->
+                                haptics.tick()
+                                onCategorySelected(cat)
+                            }
                         )
                     }
 
@@ -219,7 +227,10 @@ fun ChartsScreen(
                             breakdown = breakdown,
                             dotColor = dotColor,
                             isSelected = isSelected,
-                            onClick = { onCategorySelected(breakdown.category) }
+                            onClick = {
+                                haptics.tick()
+                                onCategorySelected(breakdown.category)
+                            }
                         )
 
                         AnimatedVisibility(visible = isSelected) {
@@ -235,7 +246,10 @@ fun ChartsScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { onTransactionClick(tx) }
+                                            .clickable {
+                                                haptics.navClick()
+                                                onTransactionClick(tx)
+                                            }
                                             .padding(horizontal = 12.dp, vertical = 9.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
@@ -336,7 +350,10 @@ fun ChartsScreen(
                     DailyGroupedBarsCanvas(
                         days = stats.dailyComparisons,
                         selectedDate = selectedDay?.date,
-                        onSelectDay = onDaySelected
+                        onSelectDay = { day ->
+                            haptics.tick()
+                            onDaySelected(day)
+                        }
                     )
                 }
             }
@@ -391,7 +408,10 @@ fun ChartsScreen(
                     AreaFlowCanvas(
                         points = stats.flowPoints,
                         selectedDate = selectedPoint?.date,
-                        onSelectPoint = onFlowPointSelected
+                        onSelectPoint = { pt ->
+                            haptics.tick()
+                            onFlowPointSelected(pt)
+                        }
                     )
                 }
             }
@@ -424,7 +444,10 @@ fun ChartsScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onTransactionClick(tx) },
+                                    .clickable {
+                                        haptics.navClick()
+                                        onTransactionClick(tx)
+                                    },
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(

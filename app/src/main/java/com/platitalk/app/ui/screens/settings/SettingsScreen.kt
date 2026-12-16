@@ -55,6 +55,7 @@ import com.platitalk.app.ui.components.SlidingSegmentedControl
 import com.platitalk.app.ui.components.UpdateStatus
 import com.platitalk.app.ui.components.UpdateUiState
 import com.platitalk.app.ui.theme.Formatters
+import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
@@ -69,6 +70,7 @@ fun SettingsScreen(
     updateState: UpdateUiState,
     onThemeModeSelected: (AppThemeMode) -> Unit,
     onGlassIntensitySelected: (GlassIntensity) -> Unit,
+    onToggleHaptics: (Boolean) -> Unit,
     onToggleReminders: (Boolean) -> Unit,
     onAddReminderTime: (String) -> Unit,
     onRemoveReminderTime: (String) -> Unit,
@@ -89,10 +91,17 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val colors = PlatitalkTheme.colors
+    val haptics = LocalPlatitalkHaptics.current
     val reminderConfig = uiState.preferences.reminderConfig
 
     LaunchedEffect(uiState.feedbackMessage) {
-        if (uiState.feedbackMessage != null) {
+        val msg = uiState.feedbackMessage
+        if (msg != null) {
+            if (msg.contains("error", ignoreCase = true) || msg.contains("no se pudo", ignoreCase = true)) {
+                haptics.warning()
+            } else {
+                haptics.success()
+            }
             delay(3200)
             onClearFeedback()
         }
@@ -182,7 +191,10 @@ fun SettingsScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
-                        .clickable { onBackClick() },
+                        .clickable {
+                            haptics.navClick()
+                            onBackClick()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -273,6 +285,17 @@ fun SettingsScreen(
                         labelProvider = { it.label },
                         onSelect = onGlassIntensitySelected
                     )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    GlassHairlineHorizontal()
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    SettingsSwitchRow(
+                        title = "Respuesta háptica",
+                        subtitle = "Vibraciones sutiles al navegar, dictar y registrar",
+                        checked = uiState.preferences.hapticsEnabled,
+                        onCheckedChange = onToggleHaptics
+                    )
                 }
             }
         }
@@ -290,7 +313,10 @@ fun SettingsScreen(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(colors.primaryBg)
-                            .clickable { onOpenNewSubscription() }
+                            .clickable {
+                                haptics.navClick()
+                                onOpenNewSubscription()
+                            }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -336,7 +362,10 @@ fun SettingsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onEditSubscription(sub) }
+                                    .clickable {
+                                        haptics.navClick()
+                                        onEditSubscription(sub)
+                                    }
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -360,7 +389,10 @@ fun SettingsScreen(
                                 }
                                 Switch(
                                     checked = sub.active,
-                                    onCheckedChange = { onToggleSubscriptionActive(sub, it) },
+                                    onCheckedChange = {
+                                        haptics.toggle()
+                                        onToggleSubscriptionActive(sub, it)
+                                    },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = colors.primaryInk,
                                         checkedTrackColor = colors.primaryBg,
@@ -429,7 +461,10 @@ fun SettingsScreen(
                                     tint = colors.inkSecondary,
                                     modifier = Modifier
                                         .size(14.dp)
-                                        .clickable { onRemoveReminderTime(hhmm) }
+                                        .clickable {
+                                            haptics.tick()
+                                            onRemoveReminderTime(hhmm)
+                                        }
                                 )
                             }
                         }
@@ -438,7 +473,10 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .border(1.dp, colors.hairline, CircleShape)
-                                .clickable { openTimePicker() }
+                                .clickable {
+                                    haptics.tick()
+                                    openTimePicker()
+                                }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -478,7 +516,10 @@ fun SettingsScreen(
                                     .clip(CircleShape)
                                     .background(if (selected) colors.primaryBg else colors.glassBg)
                                     .border(1.dp, if (selected) colors.primaryBg else colors.hairline, CircleShape)
-                                    .clickable { onToggleReminderDay(dayNum) },
+                                    .clickable {
+                                        haptics.tick()
+                                        onToggleReminderDay(dayNum)
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -838,6 +879,7 @@ private fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val colors = PlatitalkTheme.colors
+    val haptics = LocalPlatitalkHaptics.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -858,7 +900,10 @@ private fun SettingsSwitchRow(
         Spacer(modifier = Modifier.width(12.dp))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = { next ->
+                haptics.toggle()
+                onCheckedChange(next)
+            },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = colors.primaryInk,
                 checkedTrackColor = colors.primaryBg,

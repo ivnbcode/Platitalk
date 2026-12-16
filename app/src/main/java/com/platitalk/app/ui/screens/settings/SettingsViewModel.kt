@@ -83,6 +83,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesDataStore.setHapticsEnabled(enabled)
+        }
+    }
+
     fun toggleRemindersEnabled(enabled: Boolean) {
         viewModelScope.launch {
             val updated = preferencesDataStore.updateReminderConfig { it.copy(enabled = enabled) }

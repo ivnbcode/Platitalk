@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
@@ -60,6 +61,7 @@ fun FloatingPillDock(
     modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
+    val haptics = LocalPlatitalkHaptics.current
     val density = LocalDensity.current
     val tabs = PlatitalkTab.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
@@ -107,7 +109,7 @@ fun FloatingPillDock(
                 )
             }
 
-            // Pure GPU-translated liquid crystal active lens (zero relayout at 120 Hz)
+            // Pure GPU-translated translucent liquid crystal active lens (zero relayout at 120 Hz)
             Box(
                 modifier = Modifier
                     .graphicsLayer {
@@ -123,9 +125,9 @@ fun FloatingPillDock(
                         spotColor = colors.glassShadow
                     )
                     .clip(CircleShape)
-                    .background(colors.glassBgStrong)
+                    .background(colors.glassLensBg)
                     .background(lensSheen)
-                    .border(0.95.dp, lensBorder, CircleShape)
+                    .border(1.0.dp, lensBorder, CircleShape)
             )
 
             Row(modifier = Modifier.fillMaxSize()) {
@@ -142,7 +144,10 @@ fun FloatingPillDock(
                                 interactionSource = interactionSource,
                                 indication = null,
                                 role = Role.Tab
-                            ) { onTabSelected(tab) },
+                            ) {
+                                if (!isSelected) haptics.navClick()
+                                onTabSelected(tab)
+                            },
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -166,11 +171,19 @@ fun FloatingPillDock(
             }
         }
 
-        // Tactile monochrome voice microphone orb with specular glass rim
+        // Tactile monochrome voice microphone orb with smoked crystal finish & specular glass rim
         val orbInteraction = remember { MutableInteractionSource() }
         val orbRimBrush = remember(colors.glassSpecularBright, colors.glassSpecularBottom) {
             Brush.verticalGradient(
                 colors = listOf(colors.glassSpecularBright, colors.glassSpecularBottom)
+            )
+        }
+        val orbSheenBrush = remember(colors.isDark) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (colors.isDark) 0.28f else 0.20f),
+                    Color.Transparent
+                )
             )
         }
         Box(
@@ -185,14 +198,18 @@ fun FloatingPillDock(
                     spotColor = colors.glassShadow
                 )
                 .clip(CircleShape)
-                .background(colors.primaryBg)
-                .border(1.1.dp, orbRimBrush, CircleShape)
+                .background(colors.primaryBg.copy(alpha = 0.88f))
+                .background(orbSheenBrush)
+                .border(1.15.dp, orbRimBrush, CircleShape)
                 .semantics { contentDescription = "Dictar movimiento por voz" }
                 .clickable(
                     interactionSource = orbInteraction,
                     indication = null,
                     role = Role.Button,
-                    onClick = onVoiceClick
+                    onClick = {
+                        haptics.voiceStart()
+                        onVoiceClick()
+                    }
                 ),
             contentAlignment = Alignment.Center
         ) {

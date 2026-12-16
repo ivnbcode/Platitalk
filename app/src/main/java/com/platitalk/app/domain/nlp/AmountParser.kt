@@ -58,9 +58,18 @@ object AmountParser {
         "novecientos" to 900L, "novecientas" to 900L
     )
 
-    private val THOUSAND_WORDS = setOf("mil", "luca", "lucas", "k")
-    private val MILLION_WORDS = setOf("millon", "millones", "palo", "palos")
-    private val SCALE_WORDS = THOUSAND_WORDS + MILLION_WORDS
+    private val CURRENCY_SLANG_THOUSAND_WORDS = setOf(
+        "barra", "barras", "barrita", "barritas",
+        "luca", "lucas", "luka", "lukas", "luquita", "luquitas"
+    )
+    private val THOUSAND_WORDS = setOf("mil", "k") + CURRENCY_SLANG_THOUSAND_WORDS
+    private val MELON_WORDS = setOf("melon", "melones")
+    private val MILLION_WORDS = setOf("millon", "millones", "palo", "palos", "palito", "palitos") + MELON_WORDS
+    private val QUINA_WORDS = setOf("quina", "quinas")
+    private val GAMBA_WORDS = setOf("gamba", "gambas")
+    private val SLANG_NOUN_SCALES = CURRENCY_SLANG_THOUSAND_WORDS +
+        setOf("palo", "palos", "palito", "palitos") + MELON_WORDS + QUINA_WORDS + GAMBA_WORDS
+    private val SCALE_WORDS = THOUSAND_WORDS + MILLION_WORDS + QUINA_WORDS + GAMBA_WORDS
     private val NUMBER_WORDS = UNITS.keys + TENS.keys + HUNDREDS.keys + SCALE_WORDS + setOf("medio", "media")
 
     // Common Google SpeechRecognizer artifact when dictating "un millón quinientos mil":
@@ -77,20 +86,44 @@ object AmountParser {
         """(?<![\p{L}\d])(?:\$\s*)?([1-9]\d?)(?:[.,\s]?000){2}\s+([1-9]\d{0,2})(?:[.,\s]?000)(?![\p{L}\d])"""
     )
 
+    // Named Colombian banknotes: "un billete de 50", "dos billetes de 20", "billete de 100 mil"
+    private val NAMED_BILL_REGEX = Regex(
+        """(?i)(?<![\p{L}\d])(?:(un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d{1,2})\s+)?billetes?\s+de\s+(2|5|10|20|50|100|2\.?000|5\.?000|10\.?000|20\.?000|50\.?000|100\.?000)(?:\s*mil)?(?![\p{L}\d])"""
+    )
+
+    // "un cincuentón" / "dos cincuentones" -> 50.000 / 100.000
+    private val CINCUENTON_REGEX = Regex(
+        """(?i)(?<![\p{L}\d])(?:(un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d{1,2})\s+)?cincuent[oó]n(?:es)?(?![\p{L}\d])"""
+    )
+
+    // Physical objects containing "barra" or "palo" that must NEVER be read as money slang
+    private val PHYSICAL_BARRA_AFTER_REGEX = Regex(
+        """(?i)^\s+de\s+(?:jab[oó]n|chocolate|cereal|pan|mantequilla|queso|granola|prote[ií]na|hielo|azufre|oro|hierro|acero|luz|sonido|labios|cera)(?![\p{L}\d])"""
+    )
+    private val PHYSICAL_PALO_AFTER_REGEX = Regex(
+        """(?i)^\s+de\s+(?:escoba|trapero|madera|queso|yuca|pan|golf|selfie|agua|lluvia)(?![\p{L}\d])"""
+    )
+
+    // Clause separator detector used to disambiguate "un melón 6000" (same clause -> fruit)
+    // from "me pagaron un melón y gasté 10 barras" (different clauses -> 1.000.000 + 10.000)
+    private val CLAUSE_BOUNDARY_REGEX = Regex(
+        """(?i)(?:[,;\n]|\s+(?:y|e|tambi[eé]n|adem[aá]s|luego|despu[eé]s)\s+)"""
+    )
+
     // Spaced thousands produced by Spanish STT: "1 500 000", "500 000", "20 000", "12 500"
     private val SPACED_THOUSANDS_REGEX = Regex(
-        """(?<![\p{L}\d])(?:\$\s*)?(\d{1,3}(?:\s\d{3})+)(?:\s*(?:pesos|cop))?(?![\p{L}\d])""",
+        """(?<![\p{L}\d])(?:\$\s*)?(\d{1,3}(?:\s\d{3})+)(?:\s*(?:pesos|cop|barras?|barritas?|lucas?|lukas?))?(?![\p{L}\d])""",
         RegexOption.IGNORE_CASE
     )
 
-    // Numeric + scale attached or spaced: "15k", "2.5k", "15 mil", "1.5 millones", "2 palos"
+    // Numeric + scale attached or spaced: "15k", "2.5k", "15 mil", "10 barras", "1.5 millones", "2 palos"
     private val NUMERIC_MULTIPLIER_REGEX = Regex(
-        """(?i)(?<![\p{L}\d])(?:\$\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)\s*(k|mil|lucas?|millones|mill[oó]n|palos?)(?![\p{L}\d])"""
+        """(?i)(?<![\p{L}\d])(?:\$\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)\s*(k|mil|barras?|barritas?|lucas?|lukas?|luquitas?|millones|mill[oó]n|palos?|palitos?|quinas?|gambas?)(?![\p{L}\d])"""
     )
 
-    // Plain numbers: "$16.000", "16.000", "2.500", "10595", "4500"
+    // Plain numbers: "$16.000", "16.000", "2.500", "10595", "4500", "5000 barras"
     private val PLAIN_CURRENCY_NUMBER_REGEX = Regex(
-        """(?i)(?<![\p{L}\d])(?:\$\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{2,9})(?:\s*(?:pesos|cop))?(?![\p{L}\d])"""
+        """(?i)(?<![\p{L}\d])(?:\$\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{2,9})(?:\s*(?:pesos|cop|barras?|barritas?|lucas?|lukas?))?(?![\p{L}\d])"""
     )
 
     private val DATE_CONTEXT_BEFORE_REGEX = Regex(
@@ -109,6 +142,7 @@ object AmountParser {
 
     fun extractAll(text: String): List<ParsedAmount> {
         val candidates = mutableListOf<ParsedAmount>()
+        val melonCandidateIndices = mutableSetOf<Int>()
 
         // 0A. Fix Google STT million artifact: "1 000 500 000" / "1.000.500.000" -> 1_500_000
         for (match in STT_MILLION_ARTIFACT_REGEX.findAll(text)) {
@@ -138,16 +172,57 @@ object AmountParser {
             }
         }
 
-        // 1. Compound mixed digit/word Spanish amounts:
-        //    "un millón quinientos mil", "1 millón 500 mil", "un millón 500.000",
-        //    "un millón doscientos", "15 mil 500", "2 millones y medio", "15k", "18 lucas"
-        findCompoundAmounts(text).forEach { compound ->
-            if (candidates.none { overlaps(it, compound) }) {
-                candidates += compound
+        // 0C. Named Colombian banknotes: "un billete de 50", "dos billetes de 20", "un cincuentón"
+        for (match in NAMED_BILL_REGEX.findAll(text)) {
+            val countWord = stripAccents(match.groupValues[1].lowercase().trim())
+            val count = when {
+                countWord.isEmpty() -> 1L
+                countWord in UNITS -> UNITS[countWord]!!
+                else -> countWord.toLongOrNull() ?: 1L
+            }
+            val rawDenom = match.groupValues[2].replace(".", "").toLongOrNull() ?: continue
+            val denom = if (rawDenom <= 100L) rawDenom * 1_000L else rawDenom
+            val candidate = ParsedAmount(
+                amount = count * denom,
+                startIndex = match.range.first,
+                endIndex = match.range.last + 1,
+                rawText = match.value
+            )
+            if (candidates.none { overlaps(it, candidate) }) {
+                candidates += candidate
             }
         }
 
-        // 2. Spaced thousands ("1 500 000", "500 000", "20 000")
+        for (match in CINCUENTON_REGEX.findAll(text)) {
+            val countWord = stripAccents(match.groupValues[1].lowercase().trim())
+            val count = when {
+                countWord.isEmpty() -> 1L
+                countWord in UNITS -> UNITS[countWord]!!
+                else -> countWord.toLongOrNull() ?: 1L
+            }
+            val candidate = ParsedAmount(
+                amount = count * 50_000L,
+                startIndex = match.range.first,
+                endIndex = match.range.last + 1,
+                rawText = match.value
+            )
+            if (candidates.none { overlaps(it, candidate) }) {
+                candidates += candidate
+            }
+        }
+
+        // 1. Compound mixed digit/word Spanish amounts (including costeño slang):
+        //    "un millón quinientos mil", "10 barras", "media barra", "2 barras y media",
+        //    "medio palo", "palo y medio", "un palo doscientos", "una quina", "5 gambas"
+        findCompoundAmounts(text).forEach { (compound, isMelonSlang) ->
+            if (candidates.none { overlaps(it, compound) }) {
+                val addedIndex = candidates.size
+                candidates += compound
+                if (isMelonSlang) melonCandidateIndices += addedIndex
+            }
+        }
+
+        // 2. Spaced thousands ("1 500 000", "500 000", "20 000", "5 000 barras")
         for (match in SPACED_THOUSANDS_REGEX.findAll(text)) {
             val start = match.range.first
             val end = match.range.last + 1
@@ -160,7 +235,7 @@ object AmountParser {
             }
         }
 
-        // 3. Standalone numeric + multiplier fallback ("2.5k", "1.5 millones") if not already covered
+        // 3. Standalone numeric + multiplier fallback ("2.5k", "1.5 millones", "10 barras")
         for (match in NUMERIC_MULTIPLIER_REGEX.findAll(text)) {
             val start = match.range.first
             val end = match.range.last + 1
@@ -168,19 +243,25 @@ object AmountParser {
             if (candidates.any { overlaps(it, temp) }) continue
             val numberStr = match.groupValues[1]
             val unit = stripAccents(match.groupValues[2].lowercase())
-            val multiplier = when (unit) {
-                "k", "mil", "luca", "lucas" -> 1_000.0
-                "millon", "millones", "palo", "palos" -> 1_000_000.0
+            val after = text.substring(end)
+            if (isPhysicalObjectPhrase(unit, after)) continue
+
+            val parsedDouble = parseNumericToken(numberStr, hasMultiplier = true) ?: continue
+            val multiplier = when {
+                unit in CURRENCY_SLANG_THOUSAND_WORDS -> if (parsedDouble >= 1_000.0) 1.0 else 1_000.0
+                unit == "k" || unit == "mil" -> 1_000.0
+                unit in MILLION_WORDS -> 1_000_000.0
+                unit in QUINA_WORDS -> 500.0
+                unit in GAMBA_WORDS -> 100.0
                 else -> 1.0
             }
-            val parsedDouble = parseNumericToken(numberStr, hasMultiplier = true) ?: continue
             val value = (parsedDouble * multiplier).roundToLong()
             if (value > 0) {
                 candidates += ParsedAmount(value, start, end, match.value)
             }
         }
 
-        // 4. Plain numbers ("2000", "2.500", "$16.000", "10595", "4500")
+        // 4. Plain numbers ("2000", "2.500", "$16.000", "10595", "4500", "5000 barras")
         for (match in PLAIN_CURRENCY_NUMBER_REGEX.findAll(text)) {
             val start = match.range.first
             val end = match.range.last + 1
@@ -190,9 +271,13 @@ object AmountParser {
             val before = text.substring(0, start)
             val after = text.substring(end)
             val rawNum = match.groupValues[1]
+            val lowerMatch = match.value.lowercase()
             val hasCurrencySign = match.value.contains('$') ||
-                match.value.lowercase().contains("peso") ||
-                match.value.lowercase().contains("cop")
+                lowerMatch.contains("peso") ||
+                lowerMatch.contains("cop") ||
+                lowerMatch.contains("barra") ||
+                lowerMatch.contains("luca") ||
+                lowerMatch.contains("luka")
 
             // Skip dates/times/days like "todos los 12", "a las 14:30", "hace 3 días"
             if (!hasCurrencySign) {
@@ -208,10 +293,47 @@ object AmountParser {
             }
         }
 
-        return candidates.sortedBy { it.startIndex }
+        // 5. Fruit disambiguation for "melón": if another explicit non-melón amount exists
+        //    in the SAME clause (e.g. "compré un melón 6000" or "un melón en 6 mil"),
+        //    drop the melón-million interpretation so the fruit & real price are preserved.
+        val filtered = if (melonCandidateIndices.isEmpty()) {
+            candidates
+        } else {
+            candidates.filterIndexed { idx, cand ->
+                if (idx !in melonCandidateIndices) {
+                    true
+                } else {
+                    val hasSameClauseExplicitAmount = candidates.indices.any { otherIdx ->
+                        if (otherIdx == idx || otherIdx in melonCandidateIndices) {
+                            false
+                        } else {
+                            val other = candidates[otherIdx]
+                            val betweenStart = minOf(cand.endIndex, other.endIndex)
+                            val betweenEnd = maxOf(cand.startIndex, other.startIndex)
+                            if (betweenStart > betweenEnd) {
+                                true
+                            } else {
+                                !CLAUSE_BOUNDARY_REGEX.containsMatchIn(text.substring(betweenStart, betweenEnd))
+                            }
+                        }
+                    }
+                    !hasSameClauseExplicitAmount
+                }
+            }
+        }
+
+        return filtered.sortedBy { it.startIndex }
     }
 
     fun containsAmount(text: String): Boolean = extractAll(text).isNotEmpty()
+
+    private fun isPhysicalObjectPhrase(normWord: String, textAfterWord: String): Boolean = when {
+        normWord in setOf("barra", "barras", "barrita", "barritas") ->
+            PHYSICAL_BARRA_AFTER_REGEX.containsMatchIn(textAfterWord)
+        normWord in setOf("palo", "palos", "palito", "palitos") ->
+            PHYSICAL_PALO_AFTER_REGEX.containsMatchIn(textAfterWord)
+        else -> false
+    }
 
     private fun parseNumericToken(token: String, hasMultiplier: Boolean): Double? {
         val cleaned = token.replace("$", "").trim()
@@ -230,14 +352,15 @@ object AmountParser {
      * Unified mixed digit+word Spanish number recognizer.
      * Collects maximal contiguous spans of Spanish number words and digits/currency numbers
      * (connected by whitespace, "y" for compound tens/halves, or "con" between millions and thousands)
-     * so phrases like "1 millón 500 mil", "un millón quinientos mil", "un millón doscientos",
-     * "15 mil 500", "2 millones y medio", and "treinta y cinco mil" are parsed as ONE exact number.
+     * so phrases like "1 millón 500 mil", "un millón quinientos mil", "10 barras", "media barra",
+     * "2 barras y media", "palo y medio", "un palo doscientos", "una quina", and "5 gambas"
+     * are parsed as ONE exact number.
      */
-    private fun findCompoundAmounts(text: String): List<ParsedAmount> {
+    private fun findCompoundAmounts(text: String): List<Pair<ParsedAmount, Boolean>> {
         val matches = MIXED_TOKEN_REGEX.findAll(text).toList()
         if (matches.isEmpty()) return emptyList()
 
-        val results = mutableListOf<ParsedAmount>()
+        val results = mutableListOf<Pair<ParsedAmount, Boolean>>()
         var i = 0
         while (i < matches.size) {
             if (!isCompoundStartToken(matches[i].value)) {
@@ -270,6 +393,15 @@ object AmountParser {
                         if (isDateOrTime && j == i) break
                         if (isDateOrTime && !sawScaleWord) break
 
+                        // Never swallow a plain price like "6000" into "un melón" (fruit disambiguation!)
+                        if (j > i) {
+                            val prevNorm = stripAccents(matches[j - 1].value.lowercase())
+                            val parsedNum = parseNumericToken(raw, hasMultiplier = false)
+                            if (prevNorm in MELON_WORDS && parsedNum != null && parsedNum >= 1_000.0) {
+                                break
+                            }
+                        }
+
                         // If we already saw a standalone large number with no scale word, don't merge
                         // two unrelated plain numbers unless the previous token was a scale word
                         if (j > i && !sawScaleWord && isNumericToken(matches[j - 1].value)) {
@@ -281,6 +413,11 @@ object AmountParser {
                         j++
                     }
                     norm in NUMBER_WORDS -> {
+                        // Guard physical objects like "barra de jabón", "barra de chocolate", "palo de escoba"
+                        val afterToken = text.substring(matches[j].range.last + 1)
+                        if (isPhysicalObjectPhrase(norm, afterToken)) {
+                            break
+                        }
                         if (norm in SCALE_WORDS) {
                             sawScaleWord = true
                         }
@@ -294,6 +431,7 @@ object AmountParser {
                         val isCompoundTen = norm == "y" && prevNorm in TENS && nextNorm in UNITS && UNITS[nextNorm]!! in 1..9
                         val isHalfFraction = norm == "y" && (nextNorm == "medio" || nextNorm == "media") && sawScaleWord
                         val isMillionTail = sawScaleWord && prevNorm in MILLION_WORDS &&
+                            prevNorm !in MELON_WORDS &&
                             (nextNorm in NUMBER_WORDS || isNumericToken(nextRaw))
                         if (isCompoundTen || isHalfFraction || isMillionTail) {
                             j++
@@ -308,21 +446,25 @@ object AmountParser {
             if (lastValidIdx >= i) {
                 val slice = matches.subList(i, lastValidIdx + 1)
                 val rawTokens = slice.map { it.value }
-                val hasScale = rawTokens.any { stripAccents(it.lowercase()) in SCALE_WORDS }
+                val normTokens = rawTokens.map { stripAccents(it.lowercase()).trim() }
+                val hasScale = normTokens.any { it in SCALE_WORDS }
                 val isOnlySinglePlainNumber = slice.size == 1 && sawNumericToken && !hasScale
+                val isBareSlangNoun = slice.size == 1 && normTokens.first() in SLANG_NOUN_SCALES
+                val isBareMelonWithoutQuantity = normTokens.first() in MELON_WORDS
 
-                if (!isOnlySinglePlainNumber) {
+                if (!isOnlySinglePlainNumber && !isBareSlangNoun && !isBareMelonWithoutQuantity) {
                     val parsedValue = evaluateCompoundTokens(rawTokens)
                     val acceptable = parsedValue != null && parsedValue > 0L && (hasScale || parsedValue >= 100L)
                     if (acceptable) {
                         val start = slice.first().range.first
                         val end = slice.last().range.last + 1
+                        val usesMelon = normTokens.any { it in MELON_WORDS }
                         results += ParsedAmount(
                             amount = parsedValue!!,
                             startIndex = start,
                             endIndex = end,
                             rawText = text.substring(start, end)
-                        )
+                        ) to usesMelon
                         i = lastValidIdx + 1
                         continue
                     }
@@ -346,28 +488,24 @@ object AmountParser {
 
     /**
      * Evaluates a mixed sequence of Spanish words and numbers into an exact Long amount.
-     * Examples:
-     * - ["un", "millon", "quinientos", "mil"] -> 1_500_000
-     * - ["1", "millon", "500", "mil"] -> 1_500_000
-     * - ["un", "millon", "500.000"] -> 1_500_000
-     * - ["un", "millon", "doscientos"] -> 1_200_000 (colloquial Colombian omission of trailing "mil")
-     * - ["1", "millon", "200"] -> 1_200_000
-     * - ["15", "mil", "500"] -> 15_500
-     * - ["un", "palo", "y", "medio"] -> 1_500_000
-     * - ["1.5", "millones"] -> 1_500_000
-     * - ["2.5", "k"] -> 2_500
+     * Supports standard Spanish + Colombian/costeño slang ("10 barras", "media barra",
+     * "2 barras y media", "2 mil barras", "medio palo", "palo y medio", "un palo doscientos",
+     * "una quina", "5 gambas", "un melón", etc.).
      */
     internal fun evaluateCompoundTokens(rawTokens: List<String>): Long? {
         if (rawTokens.isEmpty()) return null
         val words = rawTokens.map { stripAccents(it.lowercase()).trim() }
 
-        if (words == listOf("medio", "millon") || words == listOf("medio", "palo")) return 500_000L
+        if (words.size == 2 && (words[0] == "medio" || words[0] == "media")) {
+            if (words[1] in MILLION_WORDS) return 500_000L
+            if (words[1] in THOUSAND_WORDS) return 500L
+        }
         if (words == listOf("mil")) return 1_000L
 
         var total = 0L
         var currentDouble = 0.0
         var hasCurrent = false
-        var lastScale = 0L // 1_000_000L or 1_000L
+        var lastScale = 0L // 1_000_000L, 1_000L, 500L, 100L
         var idx = 0
 
         while (idx < words.size) {
@@ -427,6 +565,29 @@ object AmountParser {
                     currentDouble += UNITS[w]!!.toDouble()
                     hasCurrent = true
                 }
+                w in CURRENCY_SLANG_THOUSAND_WORDS -> {
+                    // Contextual dual-use rule for "barras" / "lucas":
+                    // - "10 barras" / "dos barritas" (< 1000, not preceded by "mil") -> × 1.000
+                    // - "2 mil barras" / "5.000 barras" (already >= 1.000) -> currency label (× 1)
+                    when {
+                        !hasCurrent && total >= 1_000L -> {
+                            // Already scaled (e.g., "10 mil barras") -> no extra multiplication
+                        }
+                        hasCurrent && currentDouble >= 1_000.0 -> {
+                            total += currentDouble.roundToLong()
+                            currentDouble = 0.0
+                            hasCurrent = false
+                            lastScale = 1_000L
+                        }
+                        else -> {
+                            val factor = if (!hasCurrent || currentDouble == 0.0) 1.0 else currentDouble
+                            total += (factor * 1_000.0).roundToLong()
+                            currentDouble = 0.0
+                            hasCurrent = false
+                            lastScale = 1_000L
+                        }
+                    }
+                }
                 w in THOUSAND_WORDS -> {
                     val factor = if (!hasCurrent || currentDouble == 0.0) 1.0 else currentDouble
                     total += (factor * 1_000.0).roundToLong()
@@ -441,13 +602,27 @@ object AmountParser {
                     hasCurrent = false
                     lastScale = 1_000_000L
                 }
+                w in QUINA_WORDS -> {
+                    val factor = if (!hasCurrent || currentDouble == 0.0) 1.0 else currentDouble
+                    total += (factor * 500.0).roundToLong()
+                    currentDouble = 0.0
+                    hasCurrent = false
+                    lastScale = 500L
+                }
+                w in GAMBA_WORDS -> {
+                    val factor = if (!hasCurrent || currentDouble == 0.0) 1.0 else currentDouble
+                    total += (factor * 100.0).roundToLong()
+                    currentDouble = 0.0
+                    hasCurrent = false
+                    lastScale = 100L
+                }
                 else -> return null
             }
             idx++
         }
 
         // Colloquial Spanish shortcut:
-        // "un millón quinientos" / "1 millón 200" / "dos palos trescientos" -> tail < 1000 after millions means thousands!
+        // "un millón quinientos" / "1 millón 200" / "un palo doscientos" -> tail < 1000 after millions means thousands!
         val tail = currentDouble.roundToLong()
         val finalValue = if (hasCurrent && tail in 1L..999L && lastScale == 1_000_000L) {
             total + tail * 1_000L

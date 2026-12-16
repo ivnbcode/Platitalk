@@ -328,4 +328,144 @@ class SpanishNlpParserTest {
         assertTrue(bestText.contains("arriendo"))
         assertTrue(drafts.first().amount >= 1_000_000L)
     }
+
+    @Test
+    fun `parses costeno barras and barritas as thousands`() {
+        val r1 = SpanishNlpParser.parse("me bajé de 10 barras en almuerzo", now = fixedNow)
+        assertEquals(1, r1.size)
+        assertEquals(10_000L, r1[0].amount)
+        assertEquals(TransactionType.GASTO, r1[0].type)
+        assertEquals("Comida", r1[0].category)
+
+        val r2 = SpanishNlpParser.parse("una barra de pasaje", now = fixedNow)
+        assertEquals(1, r2.size)
+        assertEquals(1_000L, r2[0].amount)
+
+        val r3 = SpanishNlpParser.parse("media barra en boli", now = fixedNow)
+        assertEquals(1, r3.size)
+        assertEquals(500L, r3[0].amount)
+        assertEquals("Comida", r3[0].category)
+
+        val r4 = SpanishNlpParser.parse("2 barras y media en mototaxi", now = fixedNow)
+        assertEquals(1, r4.size)
+        assertEquals(2_500L, r4[0].amount)
+        assertEquals("Transporte", r4[0].category)
+
+        val r5 = SpanishNlpParser.parse("dos barritas en carimañolas", now = fixedNow)
+        assertEquals(1, r5.size)
+        assertEquals(2_000L, r5[0].amount)
+        assertEquals("Comida", r5[0].category)
+    }
+
+    @Test
+    fun `does not double multiply barras when already scaled with mil or thousands`() {
+        val r1 = SpanishNlpParser.parse("me cobraron 2 mil barras en mototaxi", now = fixedNow)
+        assertEquals(1, r1.size)
+        assertEquals(2_000L, r1[0].amount)
+
+        val r2 = SpanishNlpParser.parse("gasté 5.000 barras en butifarra", now = fixedNow)
+        assertEquals(1, r2.size)
+        assertEquals(5_000L, r2[0].amount)
+        assertEquals("Comida", r2[0].category)
+
+        val r3 = SpanishNlpParser.parse("pagué 10 mil barras en transmetro", now = fixedNow)
+        assertEquals(1, r3.size)
+        assertEquals(10_000L, r3[0].amount)
+        assertEquals("Transporte", r3[0].category)
+    }
+
+    @Test
+    fun `parses costeno lucas, lukas, luquitas, and media luca`() {
+        assertEquals(15_000L, SpanishNlpParser.parse("15 lukas en frías", now = fixedNow).first().amount)
+        assertEquals(1_000L, SpanishNlpParser.parse("una luquita en tinto", now = fixedNow).first().amount)
+        assertEquals(500L, SpanishNlpParser.parse("media luca en raspao", now = fixedNow).first().amount)
+        assertEquals(3_500L, SpanishNlpParser.parse("3 lucas y media en bollo limpio", now = fixedNow).first().amount)
+    }
+
+    @Test
+    fun `parses palo, medio palo, palo y medio, palitos, and compound palo tails`() {
+        assertEquals(500_000L, SpanishNlpParser.parse("pagué medio palo de arriendo", now = fixedNow).first().amount)
+        assertEquals(1_500_000L, SpanishNlpParser.parse("palo y medio en arriendo", now = fixedNow).first().amount)
+        assertEquals(1_500_000L, SpanishNlpParser.parse("un palo y medio en matrícula", now = fixedNow).first().amount)
+        assertEquals(1_200_000L, SpanishNlpParser.parse("me cayeron un palo doscientos", now = fixedNow).first().amount)
+        assertEquals(2_300_000L, SpanishNlpParser.parse("me pagaron 2 palos 300 del camello", now = fixedNow).first().amount)
+        assertEquals(2_000_000L, SpanishNlpParser.parse("me entraron dos palitos", now = fixedNow).first().amount)
+    }
+
+    @Test
+    fun `parses quinas, gambas, cincuenton, and named Colombian bills`() {
+        assertEquals(500L, SpanishNlpParser.parse("una quina de propina", now = fixedNow).first().amount)
+        assertEquals(1_000L, SpanishNlpParser.parse("dos quinas en bus", now = fixedNow).first().amount)
+        assertEquals(500L, SpanishNlpParser.parse("5 gambas en agua", now = fixedNow).first().amount)
+        assertEquals(50_000L, SpanishNlpParser.parse("solté un billete de 50 en el estadero", now = fixedNow).first().amount)
+        assertEquals(40_000L, SpanishNlpParser.parse("puse dos billetes de 20 pa la vaca", now = fixedNow).first().amount)
+        assertEquals(50_000L, SpanishNlpParser.parse("me bajé de un cincuentón en mojarra", now = fixedNow).first().amount)
+    }
+
+    @Test
+    fun `disambiguates melon slang vs fruit and protects physical barra or palo objects`() {
+        // Melón as million when no explicit price in same clause
+        val melonMillion = SpanishNlpParser.parse("me entraron medio melón de quincena", now = fixedNow)
+        assertEquals(1, melonMillion.size)
+        assertEquals(500_000L, melonMillion[0].amount)
+        assertEquals(TransactionType.INGRESO, melonMillion[0].type)
+
+        // Melón as fruit when explicit price is present in same clause
+        val melonFruit = SpanishNlpParser.parse("compré un melón 6000", now = fixedNow)
+        assertEquals(1, melonFruit.size)
+        assertEquals(6_000L, melonFruit[0].amount)
+        assertEquals("Mercado", melonFruit[0].category)
+        assertTrue(melonFruit[0].description.lowercase().contains("melón"))
+
+        // Multi-clause: melón as million + 10 barras in separate clause
+        val mixedClauses = SpanishNlpParser.parse("me pagaron un melón y me gasté 10 barras en almuerzo", now = fixedNow)
+        assertEquals(2, mixedClauses.size)
+        assertEquals(1_000_000L, mixedClauses[0].amount)
+        assertEquals(TransactionType.INGRESO, mixedClauses[0].type)
+        assertEquals(10_000L, mixedClauses[1].amount)
+        assertEquals(TransactionType.GASTO, mixedClauses[1].type)
+
+        // Physical objects: barra de jabón, barra de chocolate, palo de escoba
+        val soap = SpanishNlpParser.parse("compré una barra de jabón 4000", now = fixedNow)
+        assertEquals(1, soap.size)
+        assertEquals(4_000L, soap[0].amount)
+        assertEquals("Hogar", soap[0].category)
+
+        val choc = SpanishNlpParser.parse("barra de chocolate 3500", now = fixedNow)
+        assertEquals(1, choc.size)
+        assertEquals(3_500L, choc[0].amount)
+        assertEquals("Comida", choc[0].category)
+
+        val broom = SpanishNlpParser.parse("palo de escoba 12 mil", now = fixedNow)
+        assertEquals(1, broom.size)
+        assertEquals(12_000L, broom[0].amount)
+        assertEquals("Hogar", broom[0].category)
+    }
+
+    @Test
+    fun `detects costeno income and expense verbs and Caribbean categories`() {
+        val inc1 = SpanishNlpParser.parse("me rebusqué 80 barras hoy", now = fixedNow)
+        assertEquals(1, inc1.size)
+        assertEquals(TransactionType.INGRESO, inc1[0].type)
+        assertEquals(80_000L, inc1[0].amount)
+
+        val inc2 = SpanishNlpParser.parse("me dieron la liga de 20 barras", now = fixedNow)
+        assertEquals(1, inc2.size)
+        assertEquals(TransactionType.INGRESO, inc2[0].type)
+        assertEquals(20_000L, inc2[0].amount)
+
+        val exp1 = SpanishNlpParser.parse("me clavaron 120 barras en el recibo de air-e", now = fixedNow)
+        assertEquals(1, exp1.size)
+        assertEquals(TransactionType.GASTO, exp1[0].type)
+        assertEquals(120_000L, exp1[0].amount)
+        assertEquals("Servicios", exp1[0].category)
+
+        val exp2 = SpanishNlpParser.parse("me comí un chuzo desgranado de 25 barras y una arepa de huevo de 4 barras", now = fixedNow)
+        assertEquals(2, exp2.size)
+        assertEquals(25_000L, exp2[0].amount)
+        assertEquals("Comida", exp2[0].category)
+        assertEquals(4_000L, exp2[1].amount)
+        assertEquals("Comida", exp2[1].category)
+    }
 }
+

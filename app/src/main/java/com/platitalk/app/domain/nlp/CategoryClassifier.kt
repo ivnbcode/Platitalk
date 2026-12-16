@@ -26,38 +26,43 @@ object CategoryClassifier {
         "Transporte" to listOf(
             "transporte", "gasolina", "gasolinera", "tanqueo", "tanquear", "combustible", "acpm",
             "bus", "buseta", "colectivo", "metro", "transmilenio", "sitp", "mio", "megabus",
-            "transcaribe", "metrolinea", "uber", "didi", "indriver", "taxi", "cabify", "yango",
+            "transcaribe", "transmetro", "metrolinea", "uber", "didi", "indriver", "indrive",
+            "taxi", "mototaxi", "moto taxi", "bicitaxi", "carrera", "carrerita", "cabify", "yango",
             "peaje", "parqueadero", "estacionamiento", "pasaje", "moto", "carro", "vehiculo",
             "taller", "mecanico", "aceite", "llanta", "pinchazo", "lavadero", "soat",
             "tecnomecanica", "vuelo", "tiquete", "terminal", "bicicleta", "bicicleteria"
         ),
         "Comida" to listOf(
             "almuerzo", "desayuno", "cena", "comida", "restaurante", "hamburguesa", "pizza",
-            "pollo", "asadero", "empanada", "arepa", "bunuelo", "pandebono", "almojabana",
+            "pollo", "asadero", "empanada", "arepa", "arepa de huevo", "bunuelo", "pandebono", "almojabana",
             "croissant", "torta", "pastel", "corrientazo", "menu", "ejecutivo", "domicilio",
             "rappi", "ifood", "uber eats", "sushi", "tacos", "perro caliente", "salchipapa",
             "salchicha", "salchichon", "chorizo", "chicharron", "bandeja", "sancocho", "ajiaco",
-            "tamal", "patacon", "picada", "helado", "postre", "snack", "mecato", "chocorramo",
-            "galleta", "papas", "jugo", "gaseosa", "agua", "cerveza", "pola", "trago", "licor",
-            "bar", "panaderia", "pan", "tinto", "cafe", "cafeteria", "juan valdez", "tostao",
-            "oma", "starbucks", "dunkin", "frisby", "crepes", "corral", "kfc", "mcdonalds",
-            "wok", "chuzo", "mazorcada", "sanduche", "sandwich", "ensalada", "sopa", "chocolate"
+            "tamal", "patacon", "pataconada", "picada", "helado", "postre", "snack", "mecato", "chocorramo",
+            "galleta", "papas", "jugo", "gaseosa", "agua", "cerveza", "pola", "fria", "frias",
+            "trago", "licor", "bar", "estadero", "panaderia", "pan", "tinto", "cafe", "cafeteria",
+            "juan valdez", "tostao", "oma", "starbucks", "dunkin", "frisby", "crepes", "corral",
+            "kfc", "mcdonalds", "wok", "chuzo", "chuzo desgranado", "desgranado", "mazorcada",
+            "sanduche", "sandwich", "ensalada", "sopa", "chocolate",
+            "butifarra", "carimanola", "bollo", "bollo limpio", "bollo de yuca", "bollo de mazorca",
+            "suero", "dedito", "kibbe", "quibe", "frito", "cayeye", "mote de queso", "mojarra",
+            "arroz de lisa", "raspao", "corozo", "boli"
         ),
         "Mercado" to listOf(
             "mercado", "supermercado", "mercar", "d1", "ara", "isimo", "exito", "jumbo",
             "carulla", "olimpica", "alkosto", "makro", "pricesmart", "fruver", "surtifruver",
             "plaza", "tienda", "verduleria", "carniceria", "pescaderia", "fruta", "verdura",
-            "carne", "res", "cerdo", "pechuga", "pescado", "atun", "leche", "queso",
-            "mantequilla", "yogurt", "huevo", "arroz", "pasta", "frijol", "lenteja",
+            "carne", "res", "cerdo", "pechuga", "pescado", "atun", "leche", "queso", "queso costeno",
+            "mantequilla", "yogurt", "huevo", "arroz", "pasta", "frijol", "lenteja", "yuca",
             "azucar", "harina", "despensa", "abarrote", "vivere", "granero", "tomate",
-            "cebolla", "papa", "platano", "aguacate", "banano", "manzana"
+            "cebolla", "papa", "platano", "aguacate", "banano", "manzana", "melon", "patilla"
         ),
         "Servicios" to listOf(
             "servicio", "luz", "energia", "electricidad", "enel", "codensa", "epm", "afinia",
-            "acueducto", "gas natural", "vanti", "surtigas", "internet", "wifi", "fibra",
-            "celular", "claro", "movistar", "tigo", "wom", "etb", "plan de datos", "recarga",
-            "paquete", "telefono", "factura", "recibo", "administracion", "arriendo",
-            "alquiler", "canon", "hipoteca", "predial"
+            "air-e", "aire", "triple a", "acueducto", "gas natural", "gases del caribe", "vanti", "surtigas",
+            "internet", "wifi", "fibra", "celular", "claro", "movistar", "tigo", "wom", "etb",
+            "plan de datos", "recarga", "paquete", "telefono", "factura", "recibo", "administracion",
+            "arriendo", "alquiler", "canon", "hipoteca", "predial"
         ),
         "Salud" to listOf(
             "salud", "farmacia", "drogueria", "cruz verde", "farmatodo", "la rebaja", "locatel",
@@ -85,7 +90,8 @@ object CategoryClassifier {
             "cine", "cinecolombia", "procinal", "boleta", "entrada", "concierto", "teatro",
             "museo", "juego", "videojuego", "steam", "nintendo", "fiesta", "rumba", "discoteca",
             "salida", "viaje", "hotel", "airbnb", "paseo", "parque", "piscina", "bolos",
-            "billar", "futbol", "cancha", "entretenimiento"
+            "billar", "futbol", "cancha", "entretenimiento", "recocha", "pico", "verbena",
+            "playa", "carnaval", "caseta", "chance", "baloto", "rifa"
         ),
         "Educación" to listOf(
             "curso", "udemy", "platzi", "coursera", "libro", "libreria", "universidad",
@@ -102,10 +108,11 @@ object CategoryClassifier {
         ),
         "Finanzas" to listOf(
             "cuota", "tarjeta", "credito", "banco", "interes", "deuda", "seguro", "poliza",
-            "impuesto", "declaracion", "ahorro", "inversion", "cdt", "fiducia"
+            "impuesto", "declaracion", "ahorro", "inversion", "cdt", "fiducia",
+            "pagadiario", "gota a gota", "fiado"
         ),
         "Regalos" to listOf(
-            "regalo", "detalle", "flor", "cumpleanos", "donacion", "propina", "aporte", "vaca"
+            "regalo", "detalle", "flor", "cumpleanos", "donacion", "propina", "aporte", "vaca", "liga"
         )
     )
 
@@ -115,11 +122,12 @@ object CategoryClassifier {
             "comfama", "comfenalco", "ayuda", "auxilio"
         ),
         "Salario" to listOf(
-            "salario", "sueldo", "nomina", "quincena", "pago mensual", "trabajo",
+            "salario", "sueldo", "nomina", "quincena", "pago mensual", "trabajo", "camello",
             "prima", "bono", "liquidacion", "cesantia", "vacacion"
         ),
         "Honorarios" to listOf(
-            "honorario", "freelance", "proyecto", "consultoria", "asesoria", "servicio prestado"
+            "honorario", "freelance", "proyecto", "consultoria", "asesoria", "servicio prestado",
+            "rebusque", "rebusco"
         ),
         "Ventas" to listOf(
             "venta", "vendi", "cliente", "factura cobrada", "negocio", "comision", "pedido"
@@ -132,7 +140,7 @@ object CategoryClassifier {
         ),
         "Transferencias" to listOf(
             "transferencia", "consignacion", "consignaron", "nequi", "daviplata",
-            "bancolombia", "nu", "regalo", "prestamo"
+            "bancolombia", "nu", "regalo", "prestamo", "liga", "giro", "giraron", "pasaron"
         )
     )
 
@@ -140,9 +148,12 @@ object CategoryClassifier {
 
     private val stopWords = setOf(
         "de", "del", "en", "el", "la", "los", "las", "un", "una", "unos", "unas",
-        "por", "para", "con", "sin", "al", "lo", "su", "mi", "mis", "ese", "esa",
+        "por", "para", "pa", "pal", "con", "sin", "al", "lo", "su", "mi", "mis", "ese", "esa",
         "hoy", "ayer", "antier", "anteayer", "gaste", "compre", "pague", "recibi",
-        "mil", "millon", "millones", "pesos", "cop", "palo", "palos", "luca", "lucas"
+        "mil", "millon", "millones", "pesos", "cop", "palo", "palos", "palito", "palitos",
+        "luca", "lucas", "luka", "lukas", "luquita", "luquitas",
+        "barra", "barras", "barrita", "barritas", "quina", "quinas", "gamba", "gambas",
+        "cincuenton", "billete", "billetes", "plata", "platirri", "billullo", "biyuyo", "marmaja", "pesares"
     )
 
     // Precompute stemmed lexicon once (zero per-call overhead)

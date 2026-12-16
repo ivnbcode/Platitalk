@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.3.0",
-  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.3.0.apk",
-  "changelog": "Corrección de montos hablados complejos (ej. 'un millón quinientos mil'), evaluación de múltiples hipótesis de voz y nuevo clasificador híbrido offline con aprendizaje ponderado y tolerancia a errores de dictado."
+  "versionCode": 8,
+  "versionName": "1.4.0",
+  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.4.0.apk",
+  "changelog": "Soporte para coloquialismos costeños y colombianos de dinero (barras, lucas, medio palo, palo y medio, melón, quinas, gambas, billetes nombrados y vocabulario Caribe), feedback háptico táctil al navegar, registrar y dictar (configurable en Ajustes), y mayor transparencia cristalina en Liquid Glass."
 }

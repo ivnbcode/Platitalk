@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.platitalk.app.domain.model.Subscription
+import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import java.time.LocalDate
@@ -50,6 +51,7 @@ fun SubscriptionSheet(
     onDelete: ((Subscription) -> Unit)? = null
 ) {
     val colors = PlatitalkTheme.colors
+    val haptics = LocalPlatitalkHaptics.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var description by remember(subscription?.id) { mutableStateOf(subscription?.description ?: "") }
@@ -66,8 +68,9 @@ fun SubscriptionSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.glassBgStrong,
+        containerColor = colors.glassSheetBg,
         contentColor = colors.inkPrimary,
+        scrimColor = colors.glassSheetScrim,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
@@ -103,7 +106,10 @@ fun SubscriptionSheet(
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .clickable { onDelete(subscription) }
+                            .clickable {
+                                haptics.warning()
+                                onDelete(subscription)
+                            }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -188,7 +194,10 @@ fun SubscriptionSheet(
                 }
                 Switch(
                     checked = active,
-                    onCheckedChange = { active = it },
+                    onCheckedChange = {
+                        haptics.toggle()
+                        active = it
+                    },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = colors.primaryInk,
                         checkedTrackColor = colors.primaryBg,
@@ -210,6 +219,7 @@ fun SubscriptionSheet(
                     .clip(CircleShape)
                     .background(if (valid) colors.primaryBg else colors.primaryBg.copy(alpha = 0.3f))
                     .clickable(enabled = valid) {
+                        haptics.success()
                         val updated = (subscription ?: Subscription(
                             description = description.trim(),
                             amount = parsedAmount,
