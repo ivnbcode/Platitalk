@@ -45,7 +45,11 @@ android {
                 "proguard-rules.pro"
             )
             signingConfig = signingConfigs.findByName("release")
-                ?: signingConfigs.getByName("debug")
+                ?: if (System.getenv("CI") == "true") {
+                    error("PLATITALK_KEYSTORE_PATH is required for release builds in CI")
+                } else {
+                    signingConfigs.getByName("debug")
+                }
         }
         debug {
             isMinifyEnabled = false

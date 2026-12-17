@@ -1,0 +1,173 @@
+name: Build & Publish Signed APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      changelog:
+        description: 'Texto de novedades para releases/latest.json (opcional; si se deja vacío conserva el actual)'
+        required: false
+        default: ''
+      publish_to_main:
+        description: 'Actualizar releases/platitalk-vX.Y.Z.apk, latest.json y README.md en main'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-signed-release:
+    name: Test, Sign & Publish Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.PLATITALK_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Missing secret PLATITALK_KEYSTORE_BASE64"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "${RUNNER_TEMP}/platitalk-release.jks"
+          chmod 600 "${RUNNER_TEMP}/platitalk-release.jks"
+
+      - name: Read app version from build.gradle.kts
+        id: version
+        run: |
+          VERSION_CODE=$(grep -E '^\s*versionCode\s*=' app/build.gradle.kts | head -n1 | sed -E 's/[^0-9]//g')
+          VERSION_NAME=$(grep -E '^\s*versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Detected Platitalk v${VERSION_NAME} (versionCode=${VERSION_CODE})"
+
+      - name: Run unit tests and assemble signed release APK
+        env:
+          CI: 'true'
+          PLATITALK_KEYSTORE_PATH: ${{ runner.temp }}/platitalk-release.jks
+          PLATITALK_KEYSTORE_PASSWORD: ${{ secrets.PLATITALK_KEYSTORE_PASSWORD }}
+          PLATITALK_KEY_ALIAS: ${{ secrets.PLATITALK_KEY_ALIAS }}
+          PLATITALK_KEY_PASSWORD: ${{ secrets.PLATITALK_KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest assembleRelease
+
+      - name: Verify APK signature is release certificate (never Android Debug)
+        run: |
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner | sort -V | tail -n 1)
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          CERT_OUT=$("$APKSIGNER" verify --print-certs "$APK_PATH")
+          echo "$CERT_OUT"
+          if echo "$CERT_OUT" | grep -q "CN=Android Debug"; then
+            echo "::error::APK was signed with Android Debug certificate instead of release keystore!"
+            exit 1
+          fi
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/platitalk-release.jks"
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: platitalk-v${{ steps.version.outputs.version_name }}-release
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+
+      - name: Update releases/ and README.md on main
+        if: ${{ github.event_name == 'push' || inputs.publish_to_main }}
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          INPUT_CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin main
+          git checkout main
+          git pull --ff-only origin main
+
+          rm -f releases/platitalk-v*.apk
+          cp app/build/outputs/apk/release/app-release.apk "releases/platitalk-v${VERSION_NAME}.apk"
+
+          python3 - <<'PY'
+          import json, os, re
+
+          version_code = int(os.environ["VERSION_CODE"])
+          version_name = os.environ["VERSION_NAME"]
+          input_changelog = os.environ.get("INPUT_CHANGELOG", "").strip()
+
+          latest_path = "releases/latest.json"
+          existing_changelog = "Mejoras de rendimiento y correcciones."
+          if os.path.exists(latest_path):
+              with open(latest_path, "r", encoding="utf-8") as f:
+                  existing = json.load(f)
+                  existing_changelog = existing.get("changelog", existing_changelog)
+
+          payload = {
+              "versionCode": version_code,
+              "versionName": version_name,
+              "apkUrl": f"https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v{version_name}.apk",
+              "changelog": input_changelog or existing_changelog,
+          }
+          with open(latest_path, "w", encoding="utf-8") as f:
+              json.dump(payload, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+
+          with open("README.md", "r", encoding="utf-8") as f:
+              readme = f.read()
+          readme = re.sub(
+              r"\[Descargar Platitalk para Android \(APK · v[^)]+\)\]\(https://github\.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v[^)]+\.apk\)",
+              f"[Descargar Platitalk para Android (APK · v{version_name})](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v{version_name}.apk)",
+              readme,
+          )
+          with open("README.md", "w", encoding="utf-8") as f:
+              f.write(readme)
+          PY
+
+          git add releases/ README.md
+          if ! git diff --cached --quiet; then
+            git commit -m "release(ci): publish signed APK v${VERSION_NAME} [skip ci]"
+            git push origin main
+          fi
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          TAG="v${VERSION_NAME}"
+          APK_FILE="releases/platitalk-v${VERSION_NAME}.apk"
+          if [ ! -f "$APK_FILE" ]; then
+            APK_FILE="app/build/outputs/apk/release/app-release.apk"
+          fi
+          CHANGELOG=$(python3 -c 'import json; print(json.load(open("releases/latest.json")).get("changelog", ""))')
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_FILE" --clobber
+          else
+            gh release create "$TAG" "$APK_FILE" \
+              --title "Platitalk ${TAG}" \
+              --notes "$CHANGELOG"
+          fi
