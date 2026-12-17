@@ -467,5 +467,27 @@ class SpanishNlpParserTest {
         assertEquals(4_000L, exp2[1].amount)
         assertEquals("Comida", exp2[1].category)
     }
+
+    @Test
+    fun `marks credit card payoffs and own-account transfers as ignored without affecting normal card purchases`() {
+        val cardPayoff = SpanishNlpParser.parse("pagué la tarjeta de crédito 500 mil", now = fixedNow)
+        assertEquals(1, cardPayoff.size)
+        assertEquals(500_000L, cardPayoff[0].amount)
+        assertTrue(cardPayoff[0].isInternalTransferOrCardPayment)
+        assertTrue(cardPayoff[0].toTransaction().ignored)
+
+        val ownTransfer = SpanishNlpParser.parse("pasé de nequi a bancolombia 200 mil", now = fixedNow)
+        assertEquals(1, ownTransfer.size)
+        assertEquals(200_000L, ownTransfer[0].amount)
+        assertTrue(ownTransfer[0].isInternalTransferOrCardPayment)
+        assertTrue(ownTransfer[0].toTransaction().ignored)
+
+        // Normal purchase made WITH a card MUST still count as an active expense
+        val normalPurchase = SpanishNlpParser.parse("compré tenis con tarjeta 250 mil", now = fixedNow)
+        assertEquals(1, normalPurchase.size)
+        assertEquals(250_000L, normalPurchase[0].amount)
+        assertFalse(normalPurchase[0].isInternalTransferOrCardPayment)
+        assertFalse(normalPurchase[0].toTransaction().ignored)
+    }
 }
 

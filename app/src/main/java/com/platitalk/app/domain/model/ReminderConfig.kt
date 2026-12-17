@@ -33,5 +33,6 @@ data class UserPreferences(
     val themeMode: AppThemeMode = AppThemeMode.SISTEMA,
     val glassIntensity: GlassIntensity = GlassIntensity.EQUILIBRADO,
     val hapticsEnabled: Boolean = true,
-    val reminderConfig: ReminderConfig = ReminderConfig()
+    val reminderConfig: ReminderConfig = ReminderConfig(),
+    val budget: BudgetPreferencesState = BudgetPreferencesState()
 )

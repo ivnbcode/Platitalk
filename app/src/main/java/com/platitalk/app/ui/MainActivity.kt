@@ -1,6 +1,7 @@
 package com.platitalk.app.ui
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -23,6 +24,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +45,8 @@ import com.platitalk.app.domain.model.Subscription
 import com.platitalk.app.domain.model.Transaction
 import com.platitalk.app.domain.model.UserPreferences
 import com.platitalk.app.notifications.NotificationHelper
+import com.platitalk.app.ui.components.AdjustBalanceSheet
+import com.platitalk.app.ui.components.BudgetUnlockCelebrationSheet
 import com.platitalk.app.ui.components.EditTransactionSheet
 import com.platitalk.app.ui.components.FloatingPillDock
 import com.platitalk.app.ui.components.PlatitalkTab
@@ -50,6 +54,8 @@ import com.platitalk.app.ui.components.SubscriptionSheet
 import com.platitalk.app.ui.components.UpdateBottomSheet
 import com.platitalk.app.ui.components.UpdateViewModel
 import com.platitalk.app.ui.components.VoiceBottomSheet
+import com.platitalk.app.ui.screens.budget.BudgetScreen
+import com.platitalk.app.ui.screens.budget.BudgetViewModel
 import com.platitalk.app.ui.screens.charts.ChartsScreen
 import com.platitalk.app.ui.screens.charts.ChartsViewModel
 import com.platitalk.app.ui.screens.home.HomeScreen
@@ -58,6 +64,7 @@ import com.platitalk.app.ui.screens.search.SearchScreen
 import com.platitalk.app.ui.screens.search.SearchViewModel
 import com.platitalk.app.ui.screens.settings.SettingsScreen
 import com.platitalk.app.ui.screens.settings.SettingsViewModel
+import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.LiquidGlassBackdrop
 import com.platitalk.app.ui.theme.LocalBackdropHazeState
 import com.platitalk.app.ui.theme.LocalContentHazeState
@@ -77,9 +84,11 @@ class MainActivity : ComponentActivity() {
 
     private val openVoiceSignal = mutableStateOf(false)
     private val openUpdateSignal = mutableStateOf(false)
+    private val openBudgetSignal = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AdaptiveOrientationPolicy.applyTo(this)
         requestMaxRefreshRate()
         handleLaunchIntent(intent)
 
@@ -115,7 +124,9 @@ class MainActivity : ComponentActivity() {
                         openVoiceFromIntent = openVoiceSignal.value,
                         onConsumeOpenVoiceIntent = { openVoiceSignal.value = false },
                         openUpdateFromIntent = openUpdateSignal.value,
-                        onConsumeOpenUpdateIntent = { openUpdateSignal.value = false }
+                        onConsumeOpenUpdateIntent = { openUpdateSignal.value = false },
+                        openBudgetFromIntent = openBudgetSignal.value,
+                        onConsumeOpenBudgetIntent = { openBudgetSignal.value = false }
                     )
                 }
             }
@@ -124,7 +135,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        AdaptiveOrientationPolicy.applyTo(this)
         requestMaxRefreshRate()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AdaptiveOrientationPolicy.applyTo(this, newConfig)
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        AdaptiveOrientationPolicy.applyTo(this, newConfig)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -174,6 +196,10 @@ class MainActivity : ComponentActivity() {
             openUpdateSignal.value = true
             intent.removeExtra(NotificationHelper.EXTRA_OPEN_UPDATE)
         }
+        if (intent?.getBooleanExtra(NotificationHelper.EXTRA_OPEN_BUDGET, false) == true) {
+            openBudgetSignal.value = true
+            intent.removeExtra(NotificationHelper.EXTRA_OPEN_BUDGET)
+        }
     }
 }
 
@@ -183,7 +209,10 @@ private fun PlatitalkRoot(
     onConsumeOpenVoiceIntent: () -> Unit,
     openUpdateFromIntent: Boolean,
     onConsumeOpenUpdateIntent: () -> Unit,
+    openBudgetFromIntent: Boolean,
+    onConsumeOpenBudgetIntent: () -> Unit,
     homeViewModel: HomeViewModel = hiltViewModel(),
+    budgetViewModel: BudgetViewModel = hiltViewModel(),
     chartsViewModel: ChartsViewModel = hiltViewModel(),
     searchViewModel: SearchViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel(),
@@ -191,6 +220,7 @@ private fun PlatitalkRoot(
 ) {
     val context = LocalContext.current
     val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+    val budgetState by budgetViewModel.uiState.collectAsStateWithLifecycle()
     val chartsState by chartsViewModel.uiState.collectAsStateWithLifecycle()
     val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
     val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
@@ -199,11 +229,21 @@ private fun PlatitalkRoot(
     var selectedTab by rememberSaveable { mutableStateOf(PlatitalkTab.HOME) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showVoiceSheet by remember { mutableStateOf(false) }
+    var showAdjustBalanceSheet by remember { mutableStateOf(false) }
     var editingTransaction by remember { mutableStateOf<Transaction?>(null) }
     var editingSubscription by remember { mutableStateOf<Subscription?>(null) }
     var showNewSubscriptionSheet by remember { mutableStateOf(false) }
 
+    // Ensure selectedTab never stays on BUDGET if locked
+    LaunchedEffect(budgetState.isUnlocked) {
+        if (!budgetState.isUnlocked && selectedTab == PlatitalkTab.BUDGET) {
+            selectedTab = PlatitalkTab.HOME
+        }
+    }
+
     val isAnySheetOpen = showVoiceSheet ||
+        showAdjustBalanceSheet ||
+        budgetState.showUnlockCelebration ||
         editingTransaction != null ||
         showNewSubscriptionSheet ||
         editingSubscription != null ||
@@ -236,6 +276,14 @@ private fun PlatitalkRoot(
         }
     }
 
+    LaunchedEffect(openBudgetFromIntent, budgetState.isUnlocked) {
+        if (openBudgetFromIntent && budgetState.isUnlocked) {
+            showSettings = false
+            selectedTab = PlatitalkTab.BUDGET
+            onConsumeOpenBudgetIntent()
+        }
+    }
+
     // Two-tier Haze architecture for genuine Liquid Glass at locked 120 FPS:
     // 1) backdropHazeState: architectural light field sibling behind all cards
     // 2) contentHazeState: live scrollable content behind the floating dock
@@ -259,21 +307,26 @@ private fun PlatitalkRoot(
                     .hazeSource(state = contentHazeState, zIndex = 0f)
             )
 
-            // Layer 2: Active screen content (haze source for floating dock & overlays)
+            // Layer 2: Active screen content (centered max-width 720dp on tablets / Samsung DeX)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .hazeSource(state = contentHazeState, zIndex = 1f)
+                    .hazeSource(state = contentHazeState, zIndex = 1f),
+                contentAlignment = Alignment.TopCenter
             ) {
                 val activeDestination = if (showSettings) "SETTINGS" else selectedTab.name
                 AnimatedContent(
                     targetState = activeDestination,
+                    modifier = Modifier
+                        .widthIn(max = 720.dp)
+                        .fillMaxSize(),
                     transitionSpec = {
                         val order = mapOf(
                             PlatitalkTab.HOME.name to 0,
-                            PlatitalkTab.CHARTS.name to 1,
-                            PlatitalkTab.SEARCH.name to 2,
-                            "SETTINGS" to 3
+                            PlatitalkTab.BUDGET.name to 1,
+                            PlatitalkTab.CHARTS.name to 2,
+                            PlatitalkTab.SEARCH.name to 3,
+                            "SETTINGS" to 4
                         )
                         val from = order[initialState] ?: 0
                         val to = order[targetState] ?: 0
@@ -296,6 +349,8 @@ private fun PlatitalkRoot(
                             onThemeModeSelected = settingsViewModel::setThemeMode,
                             onGlassIntensitySelected = settingsViewModel::setGlassIntensity,
                             onToggleHaptics = settingsViewModel::setHapticsEnabled,
+                            onBudgetCoachToneSelected = settingsViewModel::setBudgetCoachTone,
+                            onToggleBudgetNotifications = settingsViewModel::setBudgetNotificationsEnabled,
                             onToggleReminders = settingsViewModel::toggleRemindersEnabled,
                             onAddReminderTime = settingsViewModel::addReminderTime,
                             onRemoveReminderTime = settingsViewModel::removeReminderTime,
@@ -312,6 +367,14 @@ private fun PlatitalkRoot(
                             onClearFeedback = settingsViewModel::clearFeedback,
                             onCheckForUpdate = updateViewModel::checkManually,
                             onBackClick = { showSettings = false }
+                        )
+
+                        PlatitalkTab.BUDGET.name -> BudgetScreen(
+                            uiState = budgetState,
+                            onSaveCategoryLimit = budgetViewModel::saveCategoryLimit,
+                            onResetCategoryLimit = budgetViewModel::resetCategoryLimit,
+                            onSaveSavingsGoal = budgetViewModel::saveSavingsGoal,
+                            onSettingsClick = { showSettings = true }
                         )
 
                         PlatitalkTab.CHARTS.name -> ChartsScreen(
@@ -340,6 +403,7 @@ private fun PlatitalkRoot(
                         else -> HomeScreen(
                             uiState = homeState,
                             updateState = updateState,
+                            budgetState = budgetState,
                             onPreviousMonth = homeViewModel::onPreviousMonth,
                             onNextMonth = homeViewModel::onNextMonth,
                             onToggleAllTime = homeViewModel::onToggleAllTime,
@@ -350,13 +414,15 @@ private fun PlatitalkRoot(
                             onBellClick = { showSettings = true },
                             onDismissBanner = homeViewModel::clearStatusBanner,
                             onOpenUpdateSheet = updateViewModel::openUpdateSheet,
-                            onDismissUpdateBanner = updateViewModel::dismissBanner
+                            onDismissUpdateBanner = updateViewModel::dismissBanner,
+                            onOpenBudget = { selectedTab = PlatitalkTab.BUDGET },
+                            onOpenAdjustBalance = { showAdjustBalanceSheet = true }
                         )
                     }
                 }
             }
 
-            // Layer 3: Floating Liquid Glass Pill Dock (Inicio, Gráficos, Buscar) + Voice Orb
+            // Layer 3: Floating Liquid Glass Pill Dock (3 tabs in Month 1; 4th dynamic Meta tab after unlock)
             AnimatedVisibility(
                 visible = !showSettings,
                 enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { it / 2 },
@@ -366,7 +432,8 @@ private fun PlatitalkRoot(
                 FloatingPillDock(
                     selectedTab = selectedTab,
                     onTabSelected = { selectedTab = it },
-                    onVoiceClick = { showVoiceSheet = true }
+                    onVoiceClick = { showVoiceSheet = true },
+                    showBudgetTab = budgetState.isUnlocked
                 )
             }
         }
@@ -381,6 +448,33 @@ private fun PlatitalkRoot(
                 onConfirmDrafts = { drafts ->
                     homeViewModel.saveParsedDrafts(drafts)
                     showVoiceSheet = false
+                }
+            )
+        }
+
+        // Guilt-free balance adjustment sheet
+        if (showAdjustBalanceSheet) {
+            val periodLabel = homeState.selectedMonth?.let { Formatters.formatMonthLabel(it) } ?: "Total"
+            AdjustBalanceSheet(
+                currentBalance = homeState.netBalance,
+                periodLabel = periodLabel,
+                onDismiss = { showAdjustBalanceSheet = false },
+                onConfirmRealBalance = { realBalance ->
+                    homeViewModel.adjustBalanceTo(realBalance)
+                    showAdjustBalanceSheet = false
+                }
+            )
+        }
+
+        // One-time surprise achievement celebration sheet after Month 1 unlock
+        if (budgetState.showUnlockCelebration) {
+            BudgetUnlockCelebrationSheet(
+                snapshot = budgetState.snapshot,
+                onDismiss = budgetViewModel::dismissUnlockCelebration,
+                onExploreBudget = {
+                    budgetViewModel.dismissUnlockCelebration()
+                    showSettings = false
+                    selectedTab = PlatitalkTab.BUDGET
                 }
             )
         }
@@ -402,7 +496,7 @@ private fun PlatitalkRoot(
             )
         }
 
-        // Create/Edit subscription sheet
+        // Create/Edit fixed expense / subscription sheet
         if (showNewSubscriptionSheet || editingSubscription != null) {
             SubscriptionSheet(
                 subscription = editingSubscription,

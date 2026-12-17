@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.platitalk.app.domain.model.Transaction
 import com.platitalk.app.domain.model.TransactionFilter
 import com.platitalk.app.domain.model.TransactionType
+import com.platitalk.app.ui.components.BudgetSummaryCard
 import com.platitalk.app.ui.components.GlassHairlineHorizontal
 import com.platitalk.app.ui.components.GlassHairlineVertical
 import com.platitalk.app.ui.components.LiquidGlassCard
@@ -50,6 +51,7 @@ import com.platitalk.app.ui.components.MonthSelectorPill
 import com.platitalk.app.ui.components.SlidingSegmentedControl
 import com.platitalk.app.ui.components.UpdateAvailableBanner
 import com.platitalk.app.ui.components.UpdateUiState
+import com.platitalk.app.ui.screens.budget.BudgetUiState
 import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
@@ -62,6 +64,7 @@ import kotlinx.coroutines.delay
 fun HomeScreen(
     uiState: HomeUiState,
     updateState: UpdateUiState,
+    budgetState: BudgetUiState,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onToggleAllTime: () -> Unit,
@@ -73,6 +76,8 @@ fun HomeScreen(
     onDismissBanner: () -> Unit,
     onOpenUpdateSheet: () -> Unit,
     onDismissUpdateBanner: () -> Unit,
+    onOpenBudget: () -> Unit,
+    onOpenAdjustBalance: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
@@ -81,12 +86,12 @@ fun HomeScreen(
     LaunchedEffect(uiState.statusBanner) {
         val msg = uiState.statusBanner
         if (msg != null) {
-            if (msg.startsWith("No se ", ignoreCase = true)) {
+            if (msg.startsWith("No se ", ignoreCase = true) || msg.startsWith("No detecté", ignoreCase = true)) {
                 haptics.warning()
             } else {
                 haptics.success()
             }
-            delay(2800)
+            delay(3600)
             onDismissBanner()
         }
     }
@@ -158,7 +163,7 @@ fun HomeScreen(
             )
         }
 
-        // Exposed net balance directly on canvas (no heavy card)
+        // Exposed net balance directly on canvas with guilt-free "Ajustar saldo" action
         item(key = "balance", contentType = "balance") {
             Column(
                 modifier = Modifier
@@ -166,13 +171,45 @@ fun HomeScreen(
                     .padding(top = 2.dp, bottom = 2.dp),
                 horizontalAlignment = Alignment.Start
             ) {
-                Text(
-                    text = uiState.selectedMonth?.let {
-                        "Balance de ${Formatters.formatMonthLabel(it)}"
-                    } ?: "Balance neto total",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkSecondary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = uiState.selectedMonth?.let {
+                            "Balance de ${Formatters.formatMonthLabel(it)}"
+                        } ?: "Balance neto total",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.inkSecondary
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colors.glassBg)
+                            .border(1.dp, colors.hairline, CircleShape)
+                            .clickable {
+                                haptics.tick()
+                                onOpenAdjustBalance()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = PlatitalkIcons.Scale,
+                            contentDescription = "Ajustar saldo",
+                            tint = colors.inkSecondary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "Ajustar saldo",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkSecondary
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = Formatters.formatAmount(uiState.netBalance, showPlus = false),
@@ -180,6 +217,16 @@ fun HomeScreen(
                     color = colors.inkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        // Progressive Budget Summary Card — strictly hidden during Month 1 (zero spoilers)
+        if (budgetState.isUnlocked) {
+            item(key = "budget_summary_card", contentType = "budget_summary") {
+                BudgetSummaryCard(
+                    snapshot = budgetState.snapshot,
+                    onClick = onOpenBudget
                 )
             }
         }

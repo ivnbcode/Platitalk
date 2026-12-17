@@ -323,6 +323,65 @@ object PlatitalkIcons {
         }
     }
 
+    val Target: ImageVector by lazy {
+        icon("Target") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 3.5f)
+                arcTo(8.5f, 8.5f, 0f, true, false, 12f, 20.5f)
+                arcTo(8.5f, 8.5f, 0f, true, false, 12f, 3.5f)
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 7.5f)
+                arcTo(4.5f, 4.5f, 0f, true, false, 12f, 16.5f)
+                arcTo(4.5f, 4.5f, 0f, true, false, 12f, 7.5f)
+            }
+            path(stroke = ink, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 12f)
+                lineTo(12.01f, 12f)
+            }
+        }
+    }
+
+    val Trophy: ImageVector by lazy {
+        icon("Trophy") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7f, 4f)
+                horizontalLineTo(17f)
+                verticalLineTo(10f)
+                arcTo(5f, 5f, 0f, false, true, 7f, 10f)
+                close()
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7f, 6f)
+                horizontalLineTo(4.5f)
+                verticalLineTo(8.5f)
+                arcTo(2.5f, 2.5f, 0f, false, false, 7f, 11f)
+                moveTo(17f, 6f)
+                horizontalLineTo(19.5f)
+                verticalLineTo(8.5f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 17f, 11f)
+                moveTo(12f, 15f)
+                verticalLineTo(19f)
+                moveTo(8.5f, 19.5f)
+                horizontalLineTo(15.5f)
+            }
+        }
+    }
+
+    val Scale: ImageVector by lazy {
+        icon("Scale") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 4f); verticalLineTo(20f)
+                moveTo(5f, 7.5f); horizontalLineTo(19f)
+                moveTo(8f, 20f); horizontalLineTo(16f)
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(5f, 7.5f); lineTo(3f, 13f); horizontalLineTo(7f); close()
+                moveTo(19f, 7.5f); lineTo(17f, 13f); horizontalLineTo(21f); close()
+            }
+        }
+    }
+
     private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
         ImageVector.Builder(
             name = name,

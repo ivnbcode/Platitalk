@@ -27,12 +27,18 @@ class NotificationHelper @Inject constructor(
         const val CHANNEL_REMINDERS = "platitalk_reminders"
         const val CHANNEL_SUBSCRIPTIONS = "platitalk_subscriptions"
         const val CHANNEL_UPDATES = "platitalk_updates"
+        const val CHANNEL_BUDGET = "platitalk_budget"
         const val NOTIFICATION_ID_REMINDER = 4101
         const val NOTIFICATION_ID_SUBSCRIPTION_BASE = 4200
         const val NOTIFICATION_ID_UPDATE = 4301
+        const val NOTIFICATION_ID_BUDGET_UNLOCK = 4401
+        const val NOTIFICATION_ID_BUDGET_LEVEL_UP = 4402
+        const val NOTIFICATION_ID_BUDGET_COACH_BASE = 4500
+        const val NOTIFICATION_ID_UPCOMING_BILL_BASE = 4600
         const val KEY_QUICK_REPLY_TEXT = "key_quick_reply_text"
         const val EXTRA_OPEN_VOICE = "extra_open_voice"
         const val EXTRA_OPEN_UPDATE = "extra_open_update"
+        const val EXTRA_OPEN_BUDGET = "extra_open_budget"
     }
 
     fun ensureChannels() {
@@ -48,10 +54,10 @@ class NotificationHelper @Inject constructor(
 
         val subChannel = NotificationChannel(
             CHANNEL_SUBSCRIPTIONS,
-            "Suscripciones automáticas",
+            "Gastos fijos y suscripciones",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Confirmaciones de suscripciones mensuales registradas"
+            description = "Avisos y confirmaciones de gastos fijos mensuales"
         }
 
         val updateChannel = NotificationChannel(
@@ -65,6 +71,23 @@ class NotificationHelper @Inject constructor(
         manager.createNotificationChannel(reminderChannel)
         manager.createNotificationChannel(subChannel)
         manager.createNotificationChannel(updateChannel)
+        // NOTE: CHANNEL_BUDGET is intentionally NOT created here to keep the
+        // progressive budget achievement a complete surprise until Month 1 unlocks.
+    }
+
+    /**
+     * Lazily registers CHANNEL_BUDGET only once the user has unlocked the progressive budget.
+     */
+    fun ensureBudgetChannel() {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val budgetChannel = NotificationChannel(
+            CHANNEL_BUDGET,
+            "Presupuesto y logros",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Logros de confianza, felicitaciones y avisos de presupuesto"
+        }
+        manager.createNotificationChannel(budgetChannel)
     }
 
     fun showDailyReminderNotification(quickReplyEnabled: Boolean) {
@@ -220,6 +243,123 @@ class NotificationHelper @Inject constructor(
             .build()
 
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_UPDATE, notification)
+    }
+
+    fun showBudgetUnlockedAchievementNotification(title: String, message: String) {
+        if (!canPostNotifications()) return
+        ensureBudgetChannel()
+
+        val pendingIntent = createOpenBudgetPendingIntent(requestCode = 106)
+        val notification = NotificationCompat.Builder(context, CHANNEL_BUDGET)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_BUDGET_UNLOCK, notification)
+    }
+
+    fun showBudgetLevelUpNotification(title: String, message: String, tierLevel: Int) {
+        if (!canPostNotifications()) return
+        ensureBudgetChannel()
+
+        val pendingIntent = createOpenBudgetPendingIntent(requestCode = 107)
+        val notification = NotificationCompat.Builder(context, CHANNEL_BUDGET)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(
+            NOTIFICATION_ID_BUDGET_LEVEL_UP + tierLevel,
+            notification
+        )
+    }
+
+    fun showBudgetCoachNotification(title: String, message: String, tagKey: String) {
+        if (!canPostNotifications()) return
+        ensureBudgetChannel()
+
+        val pendingIntent = createOpenBudgetPendingIntent(requestCode = 108)
+        val notification = NotificationCompat.Builder(context, CHANNEL_BUDGET)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        val id = NOTIFICATION_ID_BUDGET_COACH_BASE + (tagKey.hashCode() and 0xFF)
+        NotificationManagerCompat.from(context).notify(id, notification)
+    }
+
+    fun showUpcomingFixedExpenseNotification(
+        subscriptionId: Long,
+        title: String,
+        message: String,
+        budgetUnlocked: Boolean
+    ) {
+        if (!canPostNotifications()) return
+        val channelId = if (budgetUnlocked) {
+            ensureBudgetChannel()
+            CHANNEL_BUDGET
+        } else {
+            ensureChannels()
+            CHANNEL_SUBSCRIPTIONS
+        }
+
+        val pendingIntent = if (budgetUnlocked) {
+            createOpenBudgetPendingIntent(requestCode = 109)
+        } else {
+            val openAppIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            PendingIntent.getActivity(
+                context,
+                110,
+                openAppIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        val id = NOTIFICATION_ID_UPCOMING_BILL_BASE + (subscriptionId.toInt() and 0xFF)
+        NotificationManagerCompat.from(context).notify(id, notification)
+    }
+
+    private fun createOpenBudgetPendingIntent(requestCode: Int): PendingIntent {
+        val openBudgetIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_OPEN_BUDGET, true)
+        }
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            openBudgetIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     fun dismissReminderNotification() {

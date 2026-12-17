@@ -5,9 +5,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.platitalk.app.domain.model.AppThemeMode
+import com.platitalk.app.domain.model.BudgetCoachTone
+import com.platitalk.app.domain.model.BudgetPreferencesState
 import com.platitalk.app.domain.model.GlassIntensity
 import com.platitalk.app.domain.model.ReminderConfig
 import com.platitalk.app.domain.model.UserPreferences
@@ -35,6 +39,16 @@ class PreferencesDataStore @Inject constructor(
         val REMINDER_DAYS = stringPreferencesKey("reminder_days")
         val REMINDER_SMART_MODE = booleanPreferencesKey("reminder_smart_mode")
         val REMINDER_QUICK_REPLY = booleanPreferencesKey("reminder_quick_reply")
+
+        // Progressive Budget & Financial Coach state
+        val BUDGET_UNLOCKED = booleanPreferencesKey("budget_unlocked")
+        val BUDGET_UNLOCK_CELEBRATED = booleanPreferencesKey("budget_unlock_celebrated")
+        val BUDGET_HIGHEST_TIER_NOTIFIED = intPreferencesKey("budget_highest_tier_notified")
+        val BUDGET_COACH_TONE = stringPreferencesKey("budget_coach_tone")
+        val BUDGET_NOTIFICATIONS_ENABLED = booleanPreferencesKey("budget_notifications_enabled")
+        val BUDGET_NOTIFIED_EVENTS_MONTH = stringPreferencesKey("budget_notified_events_month")
+        val BUDGET_NOTIFIED_EVENTS = stringSetPreferencesKey("budget_notified_events")
+        val BUDGET_LAST_VERDICT_MONTH = stringPreferencesKey("budget_last_verdict_month")
     }
 
     val userPreferences: Flow<UserPreferences> = context.platitalkDataStore.data.map { prefs ->
@@ -61,6 +75,10 @@ class PreferencesDataStore @Inject constructor(
             ?.toSet()
             ?: setOf(1, 2, 3, 4, 5, 6, 7)
 
+        val coachTone = prefs[Keys.BUDGET_COACH_TONE]
+            ?.let { name -> BudgetCoachTone.entries.firstOrNull { it.name == name } }
+            ?: BudgetCoachTone.CON_CARACTER
+
         UserPreferences(
             themeMode = theme,
             glassIntensity = intensity,
@@ -71,6 +89,16 @@ class PreferencesDataStore @Inject constructor(
                 daysOfWeek = days,
                 smartModeOnlyIfNoEntriesToday = prefs[Keys.REMINDER_SMART_MODE] ?: true,
                 quickReplyEnabled = prefs[Keys.REMINDER_QUICK_REPLY] ?: true
+            ),
+            budget = BudgetPreferencesState(
+                unlocked = prefs[Keys.BUDGET_UNLOCKED] ?: false,
+                unlockCelebrated = prefs[Keys.BUDGET_UNLOCK_CELEBRATED] ?: false,
+                highestTierNotified = prefs[Keys.BUDGET_HIGHEST_TIER_NOTIFIED] ?: 0,
+                coachTone = coachTone,
+                notificationsEnabled = prefs[Keys.BUDGET_NOTIFICATIONS_ENABLED] ?: true,
+                notifiedEventsMonth = prefs[Keys.BUDGET_NOTIFIED_EVENTS_MONTH] ?: "",
+                notifiedEvents = prefs[Keys.BUDGET_NOTIFIED_EVENTS] ?: emptySet(),
+                lastVerdictMonth = prefs[Keys.BUDGET_LAST_VERDICT_MONTH] ?: ""
             )
         )
     }
@@ -87,6 +115,55 @@ class PreferencesDataStore @Inject constructor(
 
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.platitalkDataStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
+    }
+
+    suspend fun setBudgetCoachTone(tone: BudgetCoachTone) {
+        context.platitalkDataStore.edit { it[Keys.BUDGET_COACH_TONE] = tone.name }
+    }
+
+    suspend fun setBudgetNotificationsEnabled(enabled: Boolean) {
+        context.platitalkDataStore.edit { it[Keys.BUDGET_NOTIFICATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun markBudgetUnlocked(initialTierLevel: Int) {
+        context.platitalkDataStore.edit { prefs ->
+            prefs[Keys.BUDGET_UNLOCKED] = true
+            val currentHighest = prefs[Keys.BUDGET_HIGHEST_TIER_NOTIFIED] ?: 0
+            if (initialTierLevel > currentHighest) {
+                prefs[Keys.BUDGET_HIGHEST_TIER_NOTIFIED] = initialTierLevel
+            }
+        }
+    }
+
+    suspend fun markBudgetUnlockCelebrated() {
+        context.platitalkDataStore.edit { it[Keys.BUDGET_UNLOCK_CELEBRATED] = true }
+    }
+
+    suspend fun updateBudgetHighestTierNotified(tierLevel: Int) {
+        context.platitalkDataStore.edit { prefs ->
+            val current = prefs[Keys.BUDGET_HIGHEST_TIER_NOTIFIED] ?: 0
+            if (tierLevel > current) {
+                prefs[Keys.BUDGET_HIGHEST_TIER_NOTIFIED] = tierLevel
+            }
+        }
+    }
+
+    suspend fun recordBudgetNotifiedEvents(monthKey: String, eventKeys: Set<String>) {
+        if (eventKeys.isEmpty()) return
+        context.platitalkDataStore.edit { prefs ->
+            val prevMonth = prefs[Keys.BUDGET_NOTIFIED_EVENTS_MONTH] ?: ""
+            val existing = if (prevMonth == monthKey) {
+                prefs[Keys.BUDGET_NOTIFIED_EVENTS] ?: emptySet()
+            } else {
+                emptySet()
+            }
+            prefs[Keys.BUDGET_NOTIFIED_EVENTS_MONTH] = monthKey
+            prefs[Keys.BUDGET_NOTIFIED_EVENTS] = existing + eventKeys
+        }
+    }
+
+    suspend fun markBudgetVerdictMonth(monthKey: String) {
+        context.platitalkDataStore.edit { it[Keys.BUDGET_LAST_VERDICT_MONTH] = monthKey }
     }
 
     suspend fun updateReminderConfig(transform: (ReminderConfig) -> ReminderConfig): ReminderConfig {

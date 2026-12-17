@@ -16,7 +16,8 @@ data class ParsedTransactionDraft(
     val amount: Long,
     val currency: String = "COP",
     val isRecurring: Boolean = false,
-    val recurrenceDayOfMonth: Int? = null
+    val recurrenceDayOfMonth: Int? = null,
+    val isInternalTransferOrCardPayment: Boolean = false
 ) {
     fun toTransaction(subscriptionId: Long? = null): Transaction = Transaction(
         date = date,
@@ -26,7 +27,7 @@ data class ParsedTransactionDraft(
         category = category,
         amount = amount,
         currency = currency,
-        ignored = false,
+        ignored = isInternalTransferOrCardPayment,
         subscriptionId = subscriptionId
     )
 }
@@ -204,6 +205,10 @@ object SpanishNlpParser {
             val type = explicitSegType ?: inheritedType
             inheritedType = type
 
+            // Detect credit card payoffs & own-account transfers (should not double-count as expenses)
+            val isCardPaymentOrOwnTransfer = type == TransactionType.GASTO &&
+                isInternalTransferOrCardPayment(segment)
+
             // Clean description by removing amount span, temporal phrases, recurrence clauses, and fillers
             val cleanDesc = buildCleanDescription(segment, amountMatch)
 
@@ -228,7 +233,8 @@ object SpanishNlpParser {
                 amount = amountMatch.amount,
                 currency = "COP",
                 isRecurring = isRecurring,
-                recurrenceDayOfMonth = dayOfMonth
+                recurrenceDayOfMonth = dayOfMonth,
+                isInternalTransferOrCardPayment = isCardPaymentOrOwnTransfer
             )
         }
 
@@ -459,5 +465,25 @@ object SpanishNlpParser {
         return joined.replaceFirstChar { ch ->
             if (ch.isLowerCase()) ch.titlecase() else ch.toString()
         }
+    }
+
+    private val cardPayoffRegex = Regex(
+        """(?i)(?<![\p{L}\d])(?:pago|pague|pagar|abono|abone|abonar|cuota)\s+(?:de\s+|a\s+)?(?:la\s+|mi\s+)?(?:tarjeta(?:\s+de\s+credito)?|tc|mastercard|visa|amex|tarjeta\s+nu)(?![\p{L}\d])"""
+    )
+
+    private val ownTransferBetweenAccountsRegex = Regex(
+        """(?i)(?<![\p{L}\d])(?:pase|pasar|transferi|transferencia|movi|traspaso|traspase)\s+(?:plata\s+|dinero\s+)?(?:de|desde)\s+(?:mi\s+)?(?:nequi|daviplata|bancolombia|nu|lulobank|lulo|davivienda|bbva|bogota|efectivo|ahorros|cuenta)\s+(?:a|para|hacia)\s+(?:mi\s+)?(?:nequi|daviplata|bancolombia|nu|lulobank|lulo|davivienda|bbva|bogota|efectivo|ahorros|cuenta)(?![\p{L}\d])"""
+    )
+
+    private val ownTransferToMyAccountRegex = Regex(
+        """(?i)(?<![\p{L}\d])(?:(?:pase|transferi|movi|traspase)\s+(?:plata\s+|dinero\s+)?(?:a|para)\s+mi\s+(?:cuenta|nequi|daviplata|bancolombia|nu|bolsillo|ahorros)|(?:transferencia|traspaso)\s+entre\s+(?:mis\s+)?cuentas)(?![\p{L}\d])"""
+    )
+
+    internal fun isInternalTransferOrCardPayment(rawSegment: String): Boolean {
+        val norm = AmountParser.stripAccents(rawSegment.lowercase()).trim()
+        if (norm.isEmpty()) return false
+        return cardPayoffRegex.containsMatchIn(norm) ||
+            ownTransferBetweenAccountsRegex.containsMatchIn(norm) ||
+            ownTransferToMyAccountRegex.containsMatchIn(norm)
     }
 }

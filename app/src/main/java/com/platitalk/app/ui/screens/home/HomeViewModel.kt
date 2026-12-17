@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.platitalk.app.data.local.PreferencesDataStore
+import com.platitalk.app.domain.model.BudgetMacroCategory
 import com.platitalk.app.domain.model.Subscription
 import com.platitalk.app.domain.model.Transaction
 import com.platitalk.app.domain.model.TransactionFilter
@@ -12,8 +13,10 @@ import com.platitalk.app.domain.nlp.ParsedTransactionDraft
 import com.platitalk.app.domain.nlp.SpanishNlpParser
 import com.platitalk.app.domain.repository.SubscriptionRepository
 import com.platitalk.app.domain.repository.TransactionRepository
+import com.platitalk.app.domain.usecase.EvaluateBudgetEventsUseCase
 import com.platitalk.app.domain.usecase.ProcessSubscriptionsUseCase
 import com.platitalk.app.notifications.NotificationHelper
+import com.platitalk.app.ui.theme.Formatters
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,9 +25,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
+import kotlin.math.abs
 
 @Immutable
 data class DayTransactionGroup(
@@ -54,6 +59,7 @@ class HomeViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val subscriptionRepository: SubscriptionRepository,
     private val processSubscriptionsUseCase: ProcessSubscriptionsUseCase,
+    private val evaluateBudgetEventsUseCase: EvaluateBudgetEventsUseCase,
     private val preferencesDataStore: PreferencesDataStore,
     private val notificationHelper: NotificationHelper
 ) : ViewModel() {
@@ -216,9 +222,13 @@ class HomeViewModel @Inject constructor(
         if (drafts.isEmpty()) return
         viewModelScope.launch {
             var createdSubs = 0
+            var internalTransfers = 0
             for (draft in drafts) {
+                if (draft.isInternalTransferOrCardPayment) {
+                    internalTransfers++
+                }
                 var subId: Long? = null
-                if (draft.isRecurring && draft.type == TransactionType.GASTO) {
+                if (draft.isRecurring && draft.type == TransactionType.GASTO && !draft.isInternalTransferOrCardPayment) {
                     val day = draft.recurrenceDayOfMonth
                         ?: runCatching { LocalDate.parse(draft.date).dayOfMonth }.getOrDefault(LocalDate.now().dayOfMonth)
                     val currentMonth = runCatching { YearMonth.from(LocalDate.parse(draft.date)) }
@@ -241,10 +251,70 @@ class HomeViewModel @Inject constructor(
                 }
                 transactionRepository.insert(draft.toTransaction(subscriptionId = subId))
             }
+
+            val budgetOutcome = runCatching {
+                evaluateBudgetEventsUseCase(emitSystemNotifications = true)
+            }.getOrNull()
+
             statusBanner.value = when {
-                createdSubs > 0 -> "Guardado y programado como suscripción mensual"
+                internalTransfers > 0 && drafts.size == internalTransfers ->
+                    "Pago de tarjeta o transferencia guardado en Ignorados (no duplica tus gastos)"
+                budgetOutcome?.immediateBannerMessage != null ->
+                    budgetOutcome.immediateBannerMessage
+                createdSubs > 0 -> "Guardado y programado como gasto fijo mensual"
                 drafts.size == 1 -> "Registrado: ${drafts.first().description}"
                 else -> "${drafts.size} movimientos registrados"
+            }
+        }
+    }
+
+    fun adjustBalanceTo(realBalance: Long) {
+        viewModelScope.launch {
+            val state = uiState.value
+            val diff = state.netBalance - realBalance
+            if (diff == 0L) {
+                statusBanner.value = "Tu saldo ya coincide exactamente"
+                return@launch
+            }
+
+            val today = LocalDate.now()
+            val targetDate = state.selectedMonth?.let { ym ->
+                if (ym == YearMonth.from(today)) today else ym.atEndOfMonth()
+            } ?: today
+            val dateStr = targetDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            val timeStr = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+
+            val adjustmentTx = if (diff > 0L) {
+                Transaction(
+                    date = dateStr,
+                    time = timeStr,
+                    type = TransactionType.GASTO,
+                    description = "Gastos sin registrar",
+                    category = BudgetMacroCategory.UNREGISTERED_EXPENSE_CATEGORY,
+                    amount = diff,
+                    currency = "COP",
+                    ignored = false
+                )
+            } else {
+                Transaction(
+                    date = dateStr,
+                    time = timeStr,
+                    type = TransactionType.INGRESO,
+                    description = "Ajuste de saldo",
+                    category = BudgetMacroCategory.BALANCE_ADJUSTMENT_INCOME_CATEGORY,
+                    amount = abs(diff),
+                    currency = "COP",
+                    ignored = false
+                )
+            }
+
+            transactionRepository.insert(adjustmentTx)
+            runCatching { evaluateBudgetEventsUseCase(emitSystemNotifications = false) }
+
+            statusBanner.value = if (diff > 0L) {
+                "¡Listo! Cuadramos ${Formatters.formatAmount(diff)} en gastos sin registrar. Seguimos al día."
+            } else {
+                "¡Listo! Sumamos ${Formatters.formatAmount(abs(diff))} en ajuste de saldo."
             }
         }
     }
@@ -282,10 +352,14 @@ class HomeViewModel @Inject constructor(
                 transactionRepository.update(finalTx)
             }
 
-            statusBanner.value = if (createMonthlySubscription) {
-                "Movimiento guardado y suscripción mensual activada"
-            } else {
-                "Cambios guardados"
+            val budgetOutcome = runCatching {
+                evaluateBudgetEventsUseCase(emitSystemNotifications = true)
+            }.getOrNull()
+
+            statusBanner.value = when {
+                budgetOutcome?.immediateBannerMessage != null -> budgetOutcome.immediateBannerMessage
+                createMonthlySubscription -> "Movimiento guardado y gasto fijo mensual activado"
+                else -> "Cambios guardados"
             }
         }
     }

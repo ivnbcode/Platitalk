@@ -98,7 +98,7 @@ fun SubscriptionSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (subscription == null || subscription.id == 0L) "Nueva suscripción" else "Editar suscripción",
+                    text = if (subscription == null || subscription.id == 0L) "Nuevo gasto fijo" else "Editar gasto fijo",
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.inkPrimary
                 )
@@ -130,7 +130,7 @@ fun SubscriptionSheet(
             }
 
             GlassInputField(
-                label = "Nombre (ej. Suscripción de torbox)",
+                label = "Nombre (ej. Arriendo, Internet, Spotify)",
                 value = description,
                 onValueChange = { description = it }
             )
@@ -165,7 +165,7 @@ fun SubscriptionSheet(
             }
 
             GlassInputField(
-                label = "Categoría",
+                label = "Categoría (ej. Servicios, Suscripciones)",
                 value = category,
                 onValueChange = { category = it }
             )
@@ -182,7 +182,7 @@ fun SubscriptionSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Suscripción activa",
+                        text = "Cobro automático activo",
                         style = MaterialTheme.typography.titleSmall,
                         color = colors.inkPrimary
                     )
@@ -237,7 +237,7 @@ fun SubscriptionSheet(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Guardar suscripción",
+                    text = "Guardar gasto fijo",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.primaryInk
                 )

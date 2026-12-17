@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +50,7 @@ import com.platitalk.app.ui.theme.liquidPressScale
 
 enum class PlatitalkTab(val label: String, val icon: ImageVector) {
     HOME("Inicio", PlatitalkIcons.Home),
+    BUDGET("Meta", PlatitalkIcons.Target),
     CHARTS("Gráficos", PlatitalkIcons.Charts),
     SEARCH("Buscar", PlatitalkIcons.Search)
 }
@@ -58,16 +60,24 @@ fun FloatingPillDock(
     selectedTab: PlatitalkTab,
     onTabSelected: (PlatitalkTab) -> Unit,
     onVoiceClick: () -> Unit,
+    showBudgetTab: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
     val haptics = LocalPlatitalkHaptics.current
     val density = LocalDensity.current
-    val tabs = PlatitalkTab.entries
+    val tabs = remember(showBudgetTab) {
+        if (showBudgetTab) {
+            listOf(PlatitalkTab.HOME, PlatitalkTab.BUDGET, PlatitalkTab.CHARTS, PlatitalkTab.SEARCH)
+        } else {
+            listOf(PlatitalkTab.HOME, PlatitalkTab.CHARTS, PlatitalkTab.SEARCH)
+        }
+    }
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
 
     Row(
         modifier = modifier
+            .widthIn(max = 720.dp)
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 14.dp),

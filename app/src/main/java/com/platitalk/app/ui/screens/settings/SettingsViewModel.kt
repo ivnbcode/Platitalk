@@ -9,11 +9,13 @@ import com.platitalk.app.data.csv.CsvExporter
 import com.platitalk.app.data.csv.CsvImporter
 import com.platitalk.app.data.local.PreferencesDataStore
 import com.platitalk.app.domain.model.AppThemeMode
+import com.platitalk.app.domain.model.BudgetCoachTone
 import com.platitalk.app.domain.model.GlassIntensity
 import com.platitalk.app.domain.model.Subscription
 import com.platitalk.app.domain.model.UserPreferences
 import com.platitalk.app.domain.repository.SubscriptionRepository
 import com.platitalk.app.domain.repository.TransactionRepository
+import com.platitalk.app.domain.usecase.EvaluateBudgetEventsUseCase
 import com.platitalk.app.domain.usecase.ProcessSubscriptionsUseCase
 import com.platitalk.app.notifications.NotificationHelper
 import com.platitalk.app.notifications.ReminderScheduler
@@ -43,6 +45,7 @@ class SettingsViewModel @Inject constructor(
     private val subscriptionRepository: SubscriptionRepository,
     private val transactionRepository: TransactionRepository,
     private val processSubscriptionsUseCase: ProcessSubscriptionsUseCase,
+    private val evaluateBudgetEventsUseCase: EvaluateBudgetEventsUseCase,
     private val csvExporter: CsvExporter,
     private val csvImporter: CsvImporter,
     private val reminderScheduler: ReminderScheduler,
@@ -86,6 +89,18 @@ class SettingsViewModel @Inject constructor(
     fun setHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesDataStore.setHapticsEnabled(enabled)
+        }
+    }
+
+    fun setBudgetCoachTone(tone: BudgetCoachTone) {
+        viewModelScope.launch {
+            preferencesDataStore.setBudgetCoachTone(tone)
+        }
+    }
+
+    fun setBudgetNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesDataStore.setBudgetNotificationsEnabled(enabled)
         }
     }
 
@@ -154,10 +169,11 @@ class SettingsViewModel @Inject constructor(
                 subscriptionRepository.update(subscription)
             }
             val registered = processSubscriptionsUseCase()
+            runCatching { evaluateBudgetEventsUseCase(emitSystemNotifications = false) }
             feedbackMessage.value = if (registered.isNotEmpty()) {
-                "Suscripción guardada y registrada para este mes"
+                "Gasto fijo guardado y registrado para este mes"
             } else {
-                "Suscripción guardada"
+                "Gasto fijo guardado"
             }
         }
     }
@@ -171,7 +187,7 @@ class SettingsViewModel @Inject constructor(
     fun deleteSubscription(subscription: Subscription) {
         viewModelScope.launch {
             subscriptionRepository.delete(subscription)
-            feedbackMessage.value = "Suscripción eliminada"
+            feedbackMessage.value = "Gasto fijo eliminado"
         }
     }
 
@@ -204,6 +220,10 @@ class SettingsViewModel @Inject constructor(
                     } ?: error("No se pudo abrir el archivo CSV")
                 }
             }.onSuccess { result ->
+                // Evaluate surprise unlock immediately if imported CSV spans >= 1 month
+                runCatching {
+                    evaluateBudgetEventsUseCase(emitSystemNotifications = true)
+                }
                 feedbackMessage.value = buildString {
                     append("Importados: ${result.importedCount}")
                     if (result.skippedDuplicates > 0) append(" · Duplicados omitidos: ${result.skippedDuplicates}")

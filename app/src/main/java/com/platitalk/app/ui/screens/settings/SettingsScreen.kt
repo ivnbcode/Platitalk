@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.platitalk.app.domain.model.AppThemeMode
+import com.platitalk.app.domain.model.BudgetCoachTone
 import com.platitalk.app.domain.model.GlassIntensity
 import com.platitalk.app.domain.model.Subscription
 import com.platitalk.app.ui.components.GlassHairlineHorizontal
@@ -71,6 +72,8 @@ fun SettingsScreen(
     onThemeModeSelected: (AppThemeMode) -> Unit,
     onGlassIntensitySelected: (GlassIntensity) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
+    onBudgetCoachToneSelected: (BudgetCoachTone) -> Unit,
+    onToggleBudgetNotifications: (Boolean) -> Unit,
     onToggleReminders: (Boolean) -> Unit,
     onAddReminderTime: (String) -> Unit,
     onRemoveReminderTime: (String) -> Unit,
@@ -300,7 +303,54 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Recurring Monthly Subscriptions
+        // 1b. Budget & Coach settings — strictly hidden during Month 1 (zero spoilers)
+        if (uiState.preferences.budget.unlocked) {
+            item(key = "section_budget_coach") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionLabel("Presupuesto y Coach")
+                    LiquidGlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Text(
+                            text = "Tono del coach financiero",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkSecondary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        SlidingSegmentedControl(
+                            options = BudgetCoachTone.entries,
+                            selected = uiState.preferences.budget.coachTone,
+                            labelProvider = { it.label },
+                            onSelect = onBudgetCoachToneSelected
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = if (uiState.preferences.budget.coachTone == BudgetCoachTone.CON_CARACTER) {
+                                "Felicitaciones efusivas y regaños cariñosos cuando te pasas de la meta."
+                            } else {
+                                "Mensajes calmados y alentadores sobre tu ritmo de gasto."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkSecondary
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        GlassHairlineHorizontal()
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SettingsSwitchRow(
+                            title = "Avisos de presupuesto y logros",
+                            subtitle = "Alertas al cruzar 80%/100%, ascensos de confianza y cierre mensual",
+                            checked = uiState.preferences.budget.notificationsEnabled,
+                            onCheckedChange = onToggleBudgetNotifications
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Recurring Monthly Fixed Expenses & Subscriptions
         item(key = "section_subscriptions") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -308,7 +358,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SectionLabel("Suscripciones recurrentes")
+                    SectionLabel("Gastos fijos y suscripciones")
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
@@ -323,12 +373,12 @@ fun SettingsScreen(
                     ) {
                         Icon(
                             imageVector = PlatitalkIcons.Plus,
-                            contentDescription = "Nueva suscripción",
+                            contentDescription = "Nuevo gasto fijo",
                             tint = colors.primaryInk,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "Nueva",
+                            text = "Nuevo",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.primaryInk
                         )
@@ -347,12 +397,12 @@ fun SettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Sin suscripciones automáticas",
+                                text = "Sin gastos fijos automáticos",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = colors.inkPrimary
                             )
                             Text(
-                                text = "Se registran automáticamente cada mes en el día elegido, 100% offline.",
+                                text = "Agrega arriendo, internet, cuotas o suscripciones. Se registran solos cada mes, 100% offline.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.inkSecondary
                             )

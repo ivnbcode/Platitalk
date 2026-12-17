@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.platitalk.app.data.local.PreferencesDataStore
+import com.platitalk.app.workers.BudgetCheckWorker
 import com.platitalk.app.workers.SubscriptionWorker
 import com.platitalk.app.workers.UpdateCheckWorker
 import dagger.hilt.android.AndroidEntryPoint
@@ -35,6 +36,7 @@ class BootReceiver : BroadcastReceiver() {
                 reminderScheduler.rescheduleAll(prefs.reminderConfig)
                 SubscriptionWorker.schedulePeriodic(context)
                 UpdateCheckWorker.schedulePeriodic(context)
+                BudgetCheckWorker.schedulePeriodic(context)
             } finally {
                 pendingResult.finish()
             }

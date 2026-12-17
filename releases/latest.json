@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "1.5.0",
-  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.5.0.apk",
-  "changelog": "Respuesta háptica recalibrada (sutil pero claramente perceptible), animaciones y deslizamientos más fluidos a 120 Hz con estiramiento elástico, cristal líquido más transparente con refracción óptica real, filtro y balances mensuales en Inicio y Gráficos, eliminación de la pestaña/módulo de Flujo y limpieza del botón de Ajustes."
+  "versionCode": 10,
+  "versionName": "1.6.0",
+  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.6.0.apk",
+  "changelog": "Botón «Ajustar saldo» sin culpa, detección automática de pagos de tarjeta y transferencias propias para no duplicar gastos, avisos previos de gastos fijos próximos, orientación vertical fija en celular (y libre en pantallas grandes o Samsung DeX) y un nuevo logro sorpresa para los más constantes."
 }

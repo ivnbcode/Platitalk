@@ -9,6 +9,7 @@ import com.platitalk.app.domain.model.TransactionType
 import com.platitalk.app.domain.nlp.SpanishNlpParser
 import com.platitalk.app.domain.repository.SubscriptionRepository
 import com.platitalk.app.domain.repository.TransactionRepository
+import com.platitalk.app.domain.usecase.EvaluateBudgetEventsUseCase
 import com.platitalk.app.ui.theme.Formatters
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -26,16 +27,19 @@ class QuickReplyReceiver : BroadcastReceiver() {
     @Inject lateinit var transactionRepository: TransactionRepository
     @Inject lateinit var subscriptionRepository: SubscriptionRepository
     @Inject lateinit var notificationHelper: NotificationHelper
+    @Inject lateinit var evaluateBudgetEventsUseCase: EvaluateBudgetEventsUseCase
 
     companion object {
         const val ACTION_QUICK_REPLY = "com.platitalk.app.ACTION_QUICK_REPLY"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != null && intent.action != ACTION_QUICK_REPLY) return
         val replyText = RemoteInput.getResultsFromIntent(intent)
             ?.getCharSequence(NotificationHelper.KEY_QUICK_REPLY_TEXT)
             ?.toString()
             ?.trim()
+            ?.take(300)
             ?: return
 
         if (replyText.isEmpty()) return
@@ -92,6 +96,10 @@ class QuickReplyReceiver : BroadcastReceiver() {
                     title = if (drafts.size == 1) "Movimiento registrado" else "${drafts.size} movimientos registrados",
                     message = summaryParts.joinToString(" · ")
                 )
+
+                runCatching {
+                    evaluateBudgetEventsUseCase(emitSystemNotifications = true)
+                }
             } finally {
                 pendingResult.finish()
             }
