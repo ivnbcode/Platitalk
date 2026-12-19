@@ -1,6 +1,7 @@
 {
-  "versionCode": 14,
-  "versionName": "1.6.4",
-  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.6.4.apk",
+  "versionCode": 15,
+  "versionName": "1.7.0",
+  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.7.0.apk",
+  "sha256": "842c78573f5aff2bb192eb1bf777b1ef01b8386f20fd3a8b119b3ca8df575aae",
   "changelog": "Seguridad, copias de seguridad cifradas y Excel nativo: bloqueo biométrico/PIN en Liquid Glass, protección de capturas (FLAG_SECURE), privacidad en notificaciones, copias completas .platitalk con cifrado AES-256-GCM y exportación/importación directa en Excel (.xlsx) y CSV."
 }
