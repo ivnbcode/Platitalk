@@ -1,6 +1,6 @@
 {
-  "versionCode": 12,
-  "versionName": "1.6.2",
-  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.6.2.apk",
-  "changelog": "Nuevo motor óptico Liquid Glass real con refracción en los bordes y lupa activa en la barra inferior, separación limpia entre controles flotantes y tarjetas de contenido, iluminación interna al tocar y modo de accesibilidad Reducir transparencia en Ajustes."
+  "versionCode": 13,
+  "versionName": "1.6.3",
+  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.6.3.apk",
+  "changelog": "Liquid Glass óptico real aplicado también al botón flotante del micrófono (con refracción del contenido en vivo e iluminación interna al pulsar) y al botón de micrófono dentro de la hoja de voz."
 }
