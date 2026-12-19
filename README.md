@@ -17,17 +17,63 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
 <table>
   <tr>
     <td align="center">
-      <img src="docs/screenshots/inicio-voz-porcelana.jpg" alt="Inicio y registro por voz en modo Porcelana" width="260" />
+      <img src="docs/screenshots/inicio-porcelana.jpg" alt="Inicio en modo Porcelana" width="230" />
       <br />
-      <sub><b>Inicio y voz</b> · Modo Porcelana</sub>
+      <sub><b>Inicio</b> · Modo Porcelana</sub>
     </td>
     <td align="center">
-      <img src="docs/screenshots/ajustes-grafito.jpg" alt="Ajustes en modo Grafito" width="260" />
+      <img src="docs/screenshots/inicio-voz-porcelana.jpg" alt="Registro por voz en modo Porcelana" width="230" />
       <br />
-      <sub><b>Ajustes y recordatorios</b> · Modo Grafito</sub>
+      <sub><b>Registro por voz</b> · Modo Porcelana</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/inicio-grafito.jpg" alt="Inicio en modo Grafito" width="230" />
+      <br />
+      <sub><b>Inicio</b> · Modo Grafito</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/graficos-grafito.jpg" alt="Gráficos en modo Grafito" width="230" />
+      <br />
+      <sub><b>Gráficos</b> · Modo Grafito</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/buscar-grafito.jpg" alt="Buscar en modo Grafito" width="230" />
+      <br />
+      <sub><b>Buscar</b> · Modo Grafito</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/ajustes-grafito.jpg" alt="Ajustes en modo Grafito" width="230" />
+      <br />
+      <sub><b>Ajustes · Liquid Glass</b> · Modo Grafito</sub>
     </td>
   </tr>
 </table>
+
+<details>
+  <summary>Ver más capturas (Gráficos, Buscar y Voz en ambos temas)</summary>
+  <br />
+  <table>
+    <tr>
+      <td align="center">
+        <img src="docs/screenshots/graficos-porcelana.jpg" alt="Gráficos en modo Porcelana" width="230" />
+        <br />
+        <sub><b>Gráficos</b> · Modo Porcelana</sub>
+      </td>
+      <td align="center">
+        <img src="docs/screenshots/buscar-porcelana.jpg" alt="Buscar en modo Porcelana" width="230" />
+        <br />
+        <sub><b>Buscar</b> · Modo Porcelana</sub>
+      </td>
+      <td align="center">
+        <img src="docs/screenshots/voz-grafito.jpg" alt="Registro por voz en modo Grafito" width="230" />
+        <br />
+        <sub><b>Registro por voz</b> · Modo Grafito</sub>
+      </td>
+    </tr>
+  </table>
+</details>
 
 ---
 
