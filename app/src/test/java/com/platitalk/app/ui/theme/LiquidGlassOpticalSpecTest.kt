@@ -68,4 +68,23 @@ class LiquidGlassOpticalSpecTest {
             assertEquals(1f, darkOpaque.contentSurface.alpha, 0.001f)
         }
     }
+
+    @Test
+    fun prominentTintPolarityInvertsBetweenPorcelanaAndGrafito() {
+        val light = porcelanaColors(GlassIntensity.EQUILIBRADO)
+        val dark = grafitoColors(GlassIntensity.EQUILIBRADO)
+
+        val lightPrimaryLuma = 0.2126f * light.primaryBg.red + 0.7152f * light.primaryBg.green + 0.0722f * light.primaryBg.blue
+        val darkPrimaryLuma = 0.2126f * dark.primaryBg.red + 0.7152f * dark.primaryBg.green + 0.0722f * dark.primaryBg.blue
+        val lightInkLuma = 0.2126f * light.primaryInk.red + 0.7152f * light.primaryInk.green + 0.0722f * light.primaryInk.blue
+        val darkInkLuma = 0.2126f * dark.primaryInk.red + 0.7152f * dark.primaryInk.green + 0.0722f * dark.primaryInk.blue
+
+        // In Porcelana (light), prominent mic orb is dark glass with bright icon
+        assertTrue("Porcelana prominent glass tint must be dark", lightPrimaryLuma < 0.2f)
+        assertTrue("Porcelana prominent mic icon must be light", lightInkLuma > 0.8f)
+
+        // In Grafito (dark), prominent mic orb is light glass with dark icon
+        assertTrue("Grafito prominent glass tint must be light", darkPrimaryLuma > 0.8f)
+        assertTrue("Grafito prominent mic icon must be dark", darkInkLuma < 0.2f)
+    }
 }

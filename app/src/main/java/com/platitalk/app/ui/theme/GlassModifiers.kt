@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.platitalk.app.domain.model.GlassIntensity
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -365,7 +366,8 @@ fun Modifier.liquidGlass(
     elevation: Dp = 0.dp,
     hazeStateOverride: HazeState? = null,
     role: GlassSurfaceRole = if (strong) GlassSurfaceRole.OVERLAY else GlassSurfaceRole.CONTROL,
-    interactionSource: InteractionSource? = null
+    interactionSource: InteractionSource? = null,
+    tintColor: Color? = null
 ): Modifier = composed {
     if (role == GlassSurfaceRole.CONTENT) {
         return@composed this.contentSurface(shape = shape, elevation = elevation)
@@ -388,7 +390,8 @@ fun Modifier.liquidGlass(
 
     // Tier 1: Reduce Transparency accessibility override (always wins over glass slider)
     if (reduceTransparency) {
-        val solidBg = if (role == GlassSurfaceRole.LENS) colors.glassLensBg else colors.glassSolidBg
+        val solidBg = tintColor?.copy(alpha = 1f)
+            ?: if (role == GlassSurfaceRole.LENS) colors.glassLensBg else colors.glassSolidBg
         return@composed this
             .clip(shape)
             .background(solidBg)
@@ -458,22 +461,60 @@ fun Modifier.liquidGlass(
         GlassSurfaceRole.CONTENT -> 1f
     }
 
-    // Low-tint fill so refracted pixels stay luminous and never milky
-    val fillColor = when (role) {
-        GlassSurfaceRole.LENS -> colors.glassLensBg.copy(
-            alpha = (colors.glassLensBg.alpha * if (useRealAgslLens) 0.58f else 0.92f).coerceIn(0.10f, 0.42f)
-        )
-        GlassSurfaceRole.OVERLAY -> colors.glassBgStrong
-        GlassSurfaceRole.CONTROL -> {
-            val base = if (strong) colors.glassBgStrong else colors.glassBg
-            if (useRealAgslLens && !strong) {
-                base.copy(alpha = (base.alpha * 0.72f).coerceIn(0.08f, 0.30f))
-            } else {
-                base
-            }
+    // Prominent tinted glass (e.g. smoked dark mic orb in Porcelana, luminous white crystal in Grafito)
+    val isTintedDark = tintColor != null && (0.2126f * tintColor.red + 0.7152f * tintColor.green + 0.0722f * tintColor.blue) < 0.5f
+    val fillColor = if (tintColor != null) {
+        val prominentAlpha = when (intensity) {
+            GlassIntensity.SUTIL -> if (isTintedDark) 0.52f else 0.56f
+            GlassIntensity.EQUILIBRADO -> if (isTintedDark) 0.62f else 0.66f
+            GlassIntensity.INTENSO -> if (isTintedDark) 0.74f else 0.78f
         }
-        GlassSurfaceRole.CONTENT -> colors.contentSurface
+        tintColor.copy(alpha = prominentAlpha)
+    } else {
+        // Low-tint fill so refracted pixels stay luminous and never milky
+        when (role) {
+            GlassSurfaceRole.LENS -> colors.glassLensBg.copy(
+                alpha = (colors.glassLensBg.alpha * if (useRealAgslLens) 0.58f else 0.92f).coerceIn(0.10f, 0.42f)
+            )
+            GlassSurfaceRole.OVERLAY -> colors.glassBgStrong
+            GlassSurfaceRole.CONTROL -> {
+                val base = if (strong) colors.glassBgStrong else colors.glassBg
+                if (useRealAgslLens && !strong) {
+                    base.copy(alpha = (base.alpha * 0.72f).coerceIn(0.08f, 0.30f))
+                } else {
+                    base
+                }
+            }
+            GlassSurfaceRole.CONTENT -> colors.contentSurface
+        }
     }
+
+    val specularBright = when {
+        tintColor == null -> colors.glassSpecularBright
+        isTintedDark -> Color.White.copy(alpha = 0.72f * intensity.specularStrength)
+        else -> Color.White.copy(alpha = 1.0f * intensity.specularStrength)
+    }
+    val specularMid = when {
+        tintColor == null -> colors.glassSpecularMid
+        isTintedDark -> Color.White.copy(alpha = 0.24f * intensity.specularStrength)
+        else -> Color.White.copy(alpha = 0.56f * intensity.specularStrength)
+    }
+    val specularBottom = when {
+        tintColor == null -> colors.glassSpecularBottom
+        isTintedDark -> Color.White.copy(alpha = 0.44f * intensity.specularStrength)
+        else -> Color.White.copy(alpha = 0.84f * intensity.specularStrength)
+    }
+    val darkRimColor = when {
+        tintColor == null -> colors.glassDarkRim
+        isTintedDark -> Color.Black.copy(alpha = 0.38f)
+        else -> Color.Black.copy(alpha = 0.20f)
+    }
+    val sheenStart = when {
+        tintColor == null -> colors.glassInnerSheen
+        isTintedDark -> Color.White.copy(alpha = 0.28f * intensity.specularStrength)
+        else -> Color.White.copy(alpha = 0.52f * intensity.specularStrength)
+    }
+    val effectiveIsDark = if (tintColor != null) isTintedDark else colors.isDark
 
     val elevated = if (elevation > 0.dp) {
         this.shadow(
@@ -521,10 +562,10 @@ fun Modifier.liquidGlass(
                         runtimeShader.setFloatUniform("uRefraction", maxDispPx)
                         runtimeShader.setFloatUniform("uDispersion", dispersion)
                         runtimeShader.setFloatUniform("uSaturation", saturation)
-                        runtimeShader.setFloatUniform("uIsDark", if (colors.isDark) 1f else 0f)
+                        runtimeShader.setFloatUniform("uIsDark", if (effectiveIsDark) 1f else 0f)
                         runtimeShader.setFloatUniform(
                             "uLightIntensity",
-                            (if (role == GlassSurfaceRole.LENS) 0.42f else 0.30f) * intensity.specularStrength
+                            (if (role == GlassSurfaceRole.LENS || tintColor != null) 0.42f else 0.30f) * intensity.specularStrength
                         )
 
                         val lensEffect = AndroidRenderEffect.createRuntimeShaderEffect(runtimeShader, "content")
@@ -548,21 +589,21 @@ fun Modifier.liquidGlass(
                 val darkRimPx = 0.85.dp.toPx()
 
                 val topSheenBrush = Brush.verticalGradient(
-                    0.0f to colors.glassInnerSheen.copy(alpha = colors.glassInnerSheen.alpha * 0.72f),
-                    0.26f to colors.glassInnerSheen.copy(alpha = colors.glassInnerSheen.alpha * 0.14f),
+                    0.0f to sheenStart.copy(alpha = sheenStart.alpha * 0.78f),
+                    0.28f to sheenStart.copy(alpha = sheenStart.alpha * 0.16f),
                     0.76f to Color.Transparent,
-                    1.0f to colors.glassBase.copy(alpha = if (colors.isDark) 0.05f else 0.10f),
+                    1.0f to colors.glassBase.copy(alpha = if (effectiveIsDark) 0.05f else 0.10f),
                     startY = 0f,
                     endY = size.height
                 )
 
                 // Asymmetric directional specular rim (top/top-left bright, side fading, bottom subtle bounce)
                 val rimLightBrush = Brush.linearGradient(
-                    0.0f to colors.glassSpecularBright,
-                    0.22f to colors.glassSpecularMid,
-                    0.56f to colors.glassBorder.copy(alpha = colors.glassBorder.alpha * 0.28f),
-                    0.85f to colors.glassSpecularBottom.copy(alpha = colors.glassSpecularBottom.alpha * 0.65f),
-                    1.0f to colors.glassSpecularBottom,
+                    0.0f to specularBright,
+                    0.22f to specularMid,
+                    0.56f to specularMid.copy(alpha = specularMid.alpha * 0.42f),
+                    0.85f to specularBottom.copy(alpha = specularBottom.alpha * 0.65f),
+                    1.0f to specularBottom,
                     start = Offset(size.width * 0.18f, 0f),
                     end = Offset(size.width * 0.82f, size.height)
                 )
@@ -587,9 +628,14 @@ fun Modifier.liquidGlass(
 
                     // Inner illumination when pressed (Apple "illuminates from within" feedback)
                     if (pressGlowAlpha > 0.01f) {
+                        val glowColor = if (tintColor != null) {
+                            Color.White.copy(alpha = if (isTintedDark) 0.30f else 0.44f)
+                        } else {
+                            colors.glassInnerGlow
+                        }
                         val glowBrush = Brush.radialGradient(
                             colors = listOf(
-                                colors.glassInnerGlow.copy(alpha = colors.glassInnerGlow.alpha * pressGlowAlpha),
+                                glowColor.copy(alpha = glowColor.alpha * pressGlowAlpha),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * 0.5f, size.height * 0.45f),
@@ -604,7 +650,7 @@ fun Modifier.liquidGlass(
                     // iOS 27 darkened separation rim + directional specular highlight rim
                     drawOutline(
                         outline = outline,
-                        color = colors.glassDarkRim,
+                        color = darkRimColor,
                         style = Stroke(width = darkRimPx)
                     )
                     drawOutline(
@@ -638,19 +684,19 @@ fun Modifier.liquidGlass(
             val darkRimPx = 0.85.dp.toPx()
 
             val topSheenBrush = Brush.verticalGradient(
-                0.0f to colors.glassInnerSheen,
-                0.28f to colors.glassInnerSheen.copy(alpha = colors.glassInnerSheen.alpha * 0.20f),
+                0.0f to sheenStart,
+                0.28f to sheenStart.copy(alpha = sheenStart.alpha * 0.20f),
                 0.72f to Color.Transparent,
-                1.0f to colors.glassBase.copy(alpha = if (colors.isDark) 0.06f else 0.12f),
+                1.0f to colors.glassBase.copy(alpha = if (effectiveIsDark) 0.06f else 0.12f),
                 startY = 0f,
                 endY = size.height
             )
 
             val rimLightBrush = Brush.linearGradient(
-                0.0f to colors.glassSpecularBright,
-                0.24f to colors.glassSpecularMid,
-                0.58f to colors.glassBorder.copy(alpha = colors.glassBorder.alpha * 0.34f),
-                1.0f to colors.glassSpecularBottom,
+                0.0f to specularBright,
+                0.24f to specularMid,
+                0.58f to specularMid.copy(alpha = specularMid.alpha * 0.45f),
+                1.0f to specularBottom,
                 start = Offset(size.width * 0.18f, 0f),
                 end = Offset(size.width * 0.82f, size.height)
             )
@@ -659,9 +705,14 @@ fun Modifier.liquidGlass(
                 drawPath(path = clipPath, brush = topSheenBrush)
 
                 if (pressGlowAlpha > 0.01f) {
+                    val glowColor = if (tintColor != null) {
+                        Color.White.copy(alpha = if (isTintedDark) 0.30f else 0.44f)
+                    } else {
+                        colors.glassInnerGlow
+                    }
                     val glowBrush = Brush.radialGradient(
                         colors = listOf(
-                            colors.glassInnerGlow.copy(alpha = colors.glassInnerGlow.alpha * pressGlowAlpha),
+                            glowColor.copy(alpha = glowColor.alpha * pressGlowAlpha),
                             Color.Transparent
                         ),
                         center = Offset(size.width * 0.5f, size.height * 0.45f),
@@ -674,7 +725,7 @@ fun Modifier.liquidGlass(
 
                 drawOutline(
                     outline = outline,
-                    color = colors.glassDarkRim,
+                    color = darkRimColor,
                     style = Stroke(width = darkRimPx)
                 )
                 drawOutline(

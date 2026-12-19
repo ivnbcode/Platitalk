@@ -165,9 +165,9 @@ fun FloatingPillDock(
             }
         }
 
-        // Detached circular Liquid Glass voice microphone orb:
-        // Uses the same real-time live-content SDF optical refraction, directional specular rim,
-        // iOS 27 darkened separation edge, and inner illumination on press.
+        // Detached prominent Liquid Glass voice microphone orb:
+        // Preserves Platitalk's signature inverted contrast (smoked dark crystal in Porcelana,
+        // luminous light crystal in Grafito) with real live-content SDF circular refraction.
         val orbInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
@@ -178,7 +178,8 @@ fun FloatingPillDock(
                     liveContentBlur = true,
                     elevation = 16.dp,
                     role = GlassSurfaceRole.CONTROL,
-                    interactionSource = orbInteraction
+                    interactionSource = orbInteraction,
+                    tintColor = colors.primaryBg
                 )
                 .semantics { contentDescription = "Dictar movimiento por voz" }
                 .clickable(
@@ -195,7 +196,7 @@ fun FloatingPillDock(
             Icon(
                 imageVector = PlatitalkIcons.Mic,
                 contentDescription = "Dictar",
-                tint = colors.inkPrimary,
+                tint = colors.primaryInk,
                 modifier = Modifier.size(23.dp)
             )
         }

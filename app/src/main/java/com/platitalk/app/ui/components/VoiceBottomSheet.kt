@@ -521,20 +521,12 @@ fun VoiceBottomSheet(
                     modifier = Modifier
                         .size(44.dp)
                         .liquidPressScale(micInteraction, pressedScale = 0.91f)
-                        .then(
-                            if (isListening) {
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(colors.primaryBg)
-                                    .border(1.dp, colors.glassBorder, CircleShape)
-                            } else {
-                                Modifier.liquidGlass(
-                                    shape = CircleShape,
-                                    strong = false,
-                                    elevation = 4.dp,
-                                    interactionSource = micInteraction
-                                )
-                            }
+                        .liquidGlass(
+                            shape = CircleShape,
+                            strong = false,
+                            elevation = 4.dp,
+                            interactionSource = micInteraction,
+                            tintColor = if (isListening) colors.primaryBg else null
                         )
                         .clickable(
                             interactionSource = micInteraction,
