@@ -1,6 +1,6 @@
 {
-  "versionCode": 11,
-  "versionName": "1.6.1",
-  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.6.1.apk",
-  "changelog": "Corrección del error de voz (código 11) con reconexión automática del servicio de voz, protección contra callbacks tardíos y mejora del respaldo del micrófono del sistema."
+  "versionCode": 12,
+  "versionName": "1.6.2",
+  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.6.2.apk",
+  "changelog": "Nuevo motor óptico Liquid Glass real con refracción en los bordes y lupa activa en la barra inferior, separación limpia entre controles flotantes y tarjetas de contenido, iluminación interna al tocar y modo de accesibilidad Reducir transparencia en Ajustes."
 }
