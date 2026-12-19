@@ -24,6 +24,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +77,8 @@ import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
+import com.platitalk.app.ui.theme.liquidGlass
+import com.platitalk.app.ui.theme.liquidPressScale
 import com.platitalk.app.ui.theme.tabularNumbers
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -513,13 +516,30 @@ fun VoiceBottomSheet(
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
+                val micInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(CircleShape)
-                        .background(if (isListening) colors.primaryBg else colors.glassBg)
-                        .border(1.dp, colors.glassBorder, CircleShape)
-                        .clickable { triggerVoiceCapture() },
+                        .liquidPressScale(micInteraction, pressedScale = 0.91f)
+                        .then(
+                            if (isListening) {
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(colors.primaryBg)
+                                    .border(1.dp, colors.glassBorder, CircleShape)
+                            } else {
+                                Modifier.liquidGlass(
+                                    shape = CircleShape,
+                                    strong = false,
+                                    elevation = 4.dp,
+                                    interactionSource = micInteraction
+                                )
+                            }
+                        )
+                        .clickable(
+                            interactionSource = micInteraction,
+                            indication = null
+                        ) { triggerVoiceCapture() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(

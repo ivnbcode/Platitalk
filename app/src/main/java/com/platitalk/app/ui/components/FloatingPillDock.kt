@@ -1,13 +1,9 @@
 package com.platitalk.app.ui.components
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,9 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -67,7 +60,6 @@ fun FloatingPillDock(
     modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
-    val reduceTransparency = PlatitalkTheme.reduceTransparency
     val haptics = LocalPlatitalkHaptics.current
     val density = LocalDensity.current
     val tabs = remember(showBudgetTab) {
@@ -173,65 +165,21 @@ fun FloatingPillDock(
             }
         }
 
-        // Prominent primary action orb (Apple HIG: reserve tinted prominent treatment for primary action)
-        // Features directional specular rim, darkened separation edge, and inner illumination on press.
+        // Detached circular Liquid Glass voice microphone orb:
+        // Uses the same real-time live-content SDF optical refraction, directional specular rim,
+        // iOS 27 darkened separation edge, and inner illumination on press.
         val orbInteraction = remember { MutableInteractionSource() }
-        val orbPressed by orbInteraction.collectIsPressedAsState()
-        val orbPressGlow by animateFloatAsState(
-            targetValue = if (orbPressed) 1f else 0f,
-            animationSpec = spring(
-                dampingRatio = 0.72f,
-                stiffness = Spring.StiffnessMediumLow
-            ),
-            label = "voice_orb_inner_glow"
-        )
-        val orbRimBrush = remember(colors.glassSpecularBright, colors.glassSpecularBottom, reduceTransparency) {
-            if (reduceTransparency) {
-                Brush.verticalGradient(listOf(colors.glassBorder, colors.glassBorder))
-            } else {
-                Brush.linearGradient(
-                    0.0f to colors.glassSpecularBright,
-                    0.35f to colors.glassSpecularMid,
-                    1.0f to colors.glassSpecularBottom
-                )
-            }
-        }
-        val orbSheenBrush = remember(colors.isDark) {
-            Brush.verticalGradient(
-                0.0f to Color.White.copy(alpha = if (colors.isDark) 0.30f else 0.24f),
-                0.42f to Color.Transparent
-            )
-        }
         Box(
             modifier = Modifier
                 .size(62.dp)
                 .liquidPressScale(orbInteraction, pressedScale = 0.91f)
-                .shadow(
-                    elevation = if (reduceTransparency) 4.dp else 16.dp,
+                .liquidGlass(
                     shape = CircleShape,
-                    clip = false,
-                    ambientColor = colors.glassShadow,
-                    spotColor = colors.glassShadow
+                    liveContentBlur = true,
+                    elevation = 16.dp,
+                    role = GlassSurfaceRole.CONTROL,
+                    interactionSource = orbInteraction
                 )
-                .clip(CircleShape)
-                .background(colors.primaryBg.copy(alpha = if (reduceTransparency) 1f else 0.90f))
-                .then(if (!reduceTransparency) Modifier.background(orbSheenBrush) else Modifier)
-                .then(
-                    if (orbPressGlow > 0.01f) {
-                        Modifier.background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.28f * orbPressGlow),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-                .border(0.8.dp, colors.glassDarkRim, CircleShape)
-                .border(1.15.dp, orbRimBrush, CircleShape)
                 .semantics { contentDescription = "Dictar movimiento por voz" }
                 .clickable(
                     interactionSource = orbInteraction,
@@ -247,7 +195,7 @@ fun FloatingPillDock(
             Icon(
                 imageVector = PlatitalkIcons.Mic,
                 contentDescription = "Dictar",
-                tint = colors.primaryInk,
+                tint = colors.inkPrimary,
                 modifier = Modifier.size(23.dp)
             )
         }
