@@ -6,7 +6,7 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
 
 ## Descargar Platitalk
 
-[Descargar Platitalk para Android (APK · v1.6.3)](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.6.3.apk)
+[Descargar Platitalk para Android (APK · v1.6.4)](https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.6.4.apk)
 
 > Compatible con Android 8 o superior. Tus datos se quedan únicamente en tu teléfono y, a partir de esta versión, la propia app te avisa cuando haya actualizaciones para descargarlas e instalarlas desde ahí.
 

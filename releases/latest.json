@@ -1,6 +1,6 @@
 {
-  "versionCode": 13,
-  "versionName": "1.6.3",
-  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.6.3.apk",
-  "changelog": "Liquid Glass óptico real aplicado también al botón flotante del micrófono (con refracción del contenido en vivo e iluminación interna al pulsar) y al botón de micrófono dentro de la hoja de voz."
+  "versionCode": 14,
+  "versionName": "1.6.4",
+  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.6.4.apk",
+  "changelog": "Botón del micrófono en Liquid Glass tintado con contraste invertido: vidrio ahumado oscuro con refracción en vivo en modo claro (Porcelana) y vidrio cristalino claro en modo oscuro (Grafito)."
 }
