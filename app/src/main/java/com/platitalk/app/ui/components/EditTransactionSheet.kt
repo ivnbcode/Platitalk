@@ -152,7 +152,8 @@ fun EditTransactionSheet(
                 options = TransactionType.entries,
                 selected = type,
                 labelProvider = { it.csvLabel },
-                onSelect = { type = it }
+                onSelect = { type = it },
+                embedded = true
             )
 
             // Amount field

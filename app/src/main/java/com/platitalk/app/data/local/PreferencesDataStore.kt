@@ -33,6 +33,7 @@ class PreferencesDataStore @Inject constructor(
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val GLASS_INTENSITY = stringPreferencesKey("glass_intensity")
+        val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val REMINDERS_ENABLED = booleanPreferencesKey("reminders_enabled")
         val REMINDER_TIMES = stringPreferencesKey("reminder_times")
@@ -82,6 +83,7 @@ class PreferencesDataStore @Inject constructor(
         UserPreferences(
             themeMode = theme,
             glassIntensity = intensity,
+            reduceTransparency = prefs[Keys.REDUCE_TRANSPARENCY] ?: false,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             reminderConfig = ReminderConfig(
                 enabled = prefs[Keys.REMINDERS_ENABLED] ?: false,
@@ -111,6 +113,10 @@ class PreferencesDataStore @Inject constructor(
 
     suspend fun setGlassIntensity(intensity: GlassIntensity) {
         context.platitalkDataStore.edit { it[Keys.GLASS_INTENSITY] = intensity.name }
+    }
+
+    suspend fun setReduceTransparency(enabled: Boolean) {
+        context.platitalkDataStore.edit { it[Keys.REDUCE_TRANSPARENCY] = enabled }
     }
 
     suspend fun setHapticsEnabled(enabled: Boolean) {

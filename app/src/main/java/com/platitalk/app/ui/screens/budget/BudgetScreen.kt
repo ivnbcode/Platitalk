@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,6 +60,7 @@ import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
+import com.platitalk.app.ui.theme.liquidPressScale
 import com.platitalk.app.ui.theme.tabularNumbers
 
 @Composable
@@ -124,11 +126,20 @@ fun BudgetScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Interactive confidence pill
+                    val confidenceInteraction = remember { MutableInteractionSource() }
                     Row(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
-                            .clickable {
+                            .liquidPressScale(confidenceInteraction, pressedScale = 0.94f)
+                            .liquidGlass(
+                                shape = CircleShape,
+                                strong = false,
+                                elevation = 3.dp,
+                                interactionSource = confidenceInteraction
+                            )
+                            .clickable(
+                                interactionSource = confidenceInteraction,
+                                indication = null
+                            ) {
                                 haptics.tick()
                                 showConfidenceDetails = !showConfidenceDetails
                             }
@@ -149,11 +160,21 @@ fun BudgetScreen(
                         )
                     }
 
+                    val settingsInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
-                            .clickable {
+                            .liquidPressScale(settingsInteraction, pressedScale = 0.91f)
+                            .liquidGlass(
+                                shape = CircleShape,
+                                strong = false,
+                                elevation = 3.dp,
+                                interactionSource = settingsInteraction
+                            )
+                            .clickable(
+                                interactionSource = settingsInteraction,
+                                indication = null
+                            ) {
                                 haptics.navClick()
                                 onSettingsClick()
                             },

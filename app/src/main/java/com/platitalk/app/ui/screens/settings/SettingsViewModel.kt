@@ -86,6 +86,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setReduceTransparency(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesDataStore.setReduceTransparency(enabled)
+        }
+    }
+
     fun setHapticsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesDataStore.setHapticsEnabled(enabled)

@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,7 +58,9 @@ import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
+import com.platitalk.app.ui.theme.contentSurface
 import com.platitalk.app.ui.theme.liquidGlass
+import com.platitalk.app.ui.theme.liquidPressScale
 import com.platitalk.app.ui.theme.tabularNumbers
 import kotlinx.coroutines.delay
 
@@ -121,11 +125,21 @@ fun HomeScreen(
                     color = colors.inkPrimary
                 )
 
+                val settingsInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
-                        .clickable {
+                        .liquidPressScale(settingsInteraction, pressedScale = 0.91f)
+                        .liquidGlass(
+                            shape = CircleShape,
+                            strong = false,
+                            elevation = 3.dp,
+                            interactionSource = settingsInteraction
+                        )
+                        .clickable(
+                            interactionSource = settingsInteraction,
+                            indication = null
+                        ) {
                             haptics.navClick()
                             onBellClick()
                         },
@@ -163,7 +177,7 @@ fun HomeScreen(
             )
         }
 
-        // Exposed net balance directly on canvas with guilt-free "Ajustar saldo" action
+        // Exposed net balance directly on canvas with guilt-free "Ajustar saldo" Liquid Glass pill
         item(key = "balance", contentType = "balance") {
             Column(
                 modifier = Modifier
@@ -184,16 +198,24 @@ fun HomeScreen(
                         color = colors.inkSecondary
                     )
 
+                    val adjustInteraction = remember { MutableInteractionSource() }
                     Row(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(colors.glassBg)
-                            .border(1.dp, colors.hairline, CircleShape)
-                            .clickable {
+                            .liquidPressScale(adjustInteraction, pressedScale = 0.94f)
+                            .liquidGlass(
+                                shape = CircleShape,
+                                strong = false,
+                                elevation = 2.dp,
+                                interactionSource = adjustInteraction
+                            )
+                            .clickable(
+                                interactionSource = adjustInteraction,
+                                indication = null
+                            ) {
                                 haptics.tick()
                                 onOpenAdjustBalance()
                             }
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = 11.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -231,13 +253,13 @@ fun HomeScreen(
             }
         }
 
-        // Single Liquid Glass split capsule for Ingresos / Gastos separated by vertical hairline
+        // Content-layer KPI split capsule for Ingresos / Gastos (clean contrast for tabular figures)
         item(key = "summary_capsule", contentType = "summary") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min)
-                    .liquidGlass(shape = RoundedCornerShape(24.dp), strong = false, elevation = 5.dp)
+                    .contentSurface(shape = RoundedCornerShape(24.dp), elevation = 3.dp)
                     .padding(vertical = 15.dp, horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

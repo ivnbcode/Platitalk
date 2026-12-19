@@ -20,6 +20,10 @@ private val LocalGlassIntensity = staticCompositionLocalOf {
     GlassIntensity.EQUILIBRADO
 }
 
+private val LocalReduceTransparency = staticCompositionLocalOf {
+    false
+}
+
 object PlatitalkTheme {
     val colors: PlatitalkColors
         @Composable
@@ -30,6 +34,11 @@ object PlatitalkTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalGlassIntensity.current
+
+    val reduceTransparency: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalReduceTransparency.current
 }
 
 @Composable
@@ -46,11 +55,16 @@ fun resolveIsDarkTheme(themeMode: AppThemeMode): Boolean {
 fun PlatitalkTheme(
     themeMode: AppThemeMode = AppThemeMode.SISTEMA,
     glassIntensity: GlassIntensity = GlassIntensity.EQUILIBRADO,
+    reduceTransparency: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val isDark = resolveIsDarkTheme(themeMode)
-    val customColors = remember(isDark, glassIntensity) {
-        if (isDark) grafitoColors(glassIntensity) else porcelanaColors(glassIntensity)
+    val customColors = remember(isDark, glassIntensity, reduceTransparency) {
+        if (isDark) {
+            grafitoColors(glassIntensity, reduceTransparency)
+        } else {
+            porcelanaColors(glassIntensity, reduceTransparency)
+        }
     }
 
     val m3Scheme = remember(customColors) {
@@ -60,7 +74,7 @@ fun PlatitalkTheme(
                 onPrimary = customColors.primaryInk,
                 background = customColors.bgCanvas,
                 onBackground = customColors.inkPrimary,
-                surface = customColors.glassBgStrong,
+                surface = customColors.contentSurface,
                 onSurface = customColors.inkPrimary,
                 surfaceVariant = customColors.glassBase,
                 onSurfaceVariant = customColors.inkSecondary,
@@ -74,7 +88,7 @@ fun PlatitalkTheme(
                 onPrimary = customColors.primaryInk,
                 background = customColors.bgCanvas,
                 onBackground = customColors.inkPrimary,
-                surface = customColors.glassBgStrong,
+                surface = customColors.contentSurface,
                 onSurface = customColors.inkPrimary,
                 surfaceVariant = customColors.glassBase,
                 onSurfaceVariant = customColors.inkSecondary,
@@ -87,7 +101,8 @@ fun PlatitalkTheme(
 
     CompositionLocalProvider(
         LocalPlatitalkColors provides customColors,
-        LocalGlassIntensity provides glassIntensity
+        LocalGlassIntensity provides glassIntensity,
+        LocalReduceTransparency provides reduceTransparency
     ) {
         MaterialTheme(
             colorScheme = m3Scheme,

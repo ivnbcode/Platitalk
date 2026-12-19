@@ -57,9 +57,13 @@ import com.platitalk.app.ui.components.UpdateStatus
 import com.platitalk.app.ui.components.UpdateUiState
 import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.alpha
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
+import com.platitalk.app.ui.theme.liquidPressScale
 import com.platitalk.app.ui.theme.tabularNumbers
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -71,6 +75,7 @@ fun SettingsScreen(
     updateState: UpdateUiState,
     onThemeModeSelected: (AppThemeMode) -> Unit,
     onGlassIntensitySelected: (GlassIntensity) -> Unit,
+    onToggleReduceTransparency: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
     onBudgetCoachToneSelected: (BudgetCoachTone) -> Unit,
     onToggleBudgetNotifications: (Boolean) -> Unit,
@@ -190,11 +195,21 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                val backInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
-                        .clickable {
+                        .liquidPressScale(backInteraction, pressedScale = 0.91f)
+                        .liquidGlass(
+                            shape = CircleShape,
+                            strong = false,
+                            elevation = 3.dp,
+                            interactionSource = backInteraction
+                        )
+                        .clickable(
+                            interactionSource = backInteraction,
+                            indication = null
+                        ) {
                             haptics.navClick()
                             onBackClick()
                         },
@@ -264,7 +279,8 @@ fun SettingsScreen(
                         options = AppThemeMode.entries,
                         selected = uiState.preferences.themeMode,
                         labelProvider = { it.label },
-                        onSelect = onThemeModeSelected
+                        onSelect = onThemeModeSelected,
+                        embedded = true
                     )
                     if (uiState.preferences.themeMode == AppThemeMode.SISTEMA) {
                         Spacer(modifier = Modifier.height(6.dp))
@@ -286,10 +302,31 @@ fun SettingsScreen(
                         options = GlassIntensity.entries,
                         selected = uiState.preferences.glassIntensity,
                         labelProvider = { it.label },
-                        onSelect = onGlassIntensitySelected
+                        onSelect = onGlassIntensitySelected,
+                        embedded = true,
+                        modifier = Modifier.alpha(if (uiState.preferences.reduceTransparency) 0.45f else 1f)
                     )
+                    if (uiState.preferences.reduceTransparency) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Anulado mientras «Reducir transparencia» está activado.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkSecondary
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(14.dp))
+                    GlassHairlineHorizontal()
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    SettingsSwitchRow(
+                        title = "Reducir transparencia",
+                        subtitle = "Usa superficies opacas de alto contraste para máxima legibilidad",
+                        checked = uiState.preferences.reduceTransparency,
+                        onCheckedChange = onToggleReduceTransparency
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
                     GlassHairlineHorizontal()
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -322,7 +359,8 @@ fun SettingsScreen(
                             options = BudgetCoachTone.entries,
                             selected = uiState.preferences.budget.coachTone,
                             labelProvider = { it.label },
-                            onSelect = onBudgetCoachToneSelected
+                            onSelect = onBudgetCoachToneSelected,
+                            embedded = true
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(

@@ -22,8 +22,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,6 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -66,10 +72,14 @@ import com.platitalk.app.ui.screens.settings.SettingsScreen
 import com.platitalk.app.ui.screens.settings.SettingsViewModel
 import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.LiquidGlassBackdrop
+import com.platitalk.app.ui.theme.LiquidLayerSource
 import com.platitalk.app.ui.theme.LocalBackdropHazeState
+import com.platitalk.app.ui.theme.LocalBackdropLayerSource
 import com.platitalk.app.ui.theme.LocalContentHazeState
+import com.platitalk.app.ui.theme.LocalContentLayerSource
 import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkTheme
+import com.platitalk.app.ui.theme.recordLiquidLayerSource
 import com.platitalk.app.ui.theme.rememberPlatitalkHaptics
 import com.platitalk.app.ui.theme.resolveIsDarkTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -117,7 +127,8 @@ class MainActivity : ComponentActivity() {
 
             PlatitalkTheme(
                 themeMode = prefs.themeMode,
-                glassIntensity = prefs.glassIntensity
+                glassIntensity = prefs.glassIntensity,
+                reduceTransparency = prefs.reduceTransparency
             ) {
                 CompositionLocalProvider(LocalPlatitalkHaptics provides haptics) {
                     PlatitalkRoot(
@@ -249,9 +260,13 @@ private fun PlatitalkRoot(
         editingSubscription != null ||
         (updateState.showSheet && updateState.activeUpdateInfo != null)
 
+    val colors = PlatitalkTheme.colors
+    val reduceTransparency = PlatitalkTheme.reduceTransparency
     val supportsHardwareBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val enableOpticalCapture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !reduceTransparency
+
     val sheetBackdropBlur by animateDpAsState(
-        targetValue = if (isAnySheetOpen && supportsHardwareBlur) 10.dp else 0.dp,
+        targetValue = if (isAnySheetOpen && supportsHardwareBlur && !reduceTransparency) 10.dp else 0.dp,
         animationSpec = tween(durationMillis = 160),
         label = "sheet_backdrop_blur"
     )
@@ -284,142 +299,193 @@ private fun PlatitalkRoot(
         }
     }
 
-    // Two-tier Haze architecture for genuine Liquid Glass at locked 120 FPS:
-    // 1) backdropHazeState: architectural light field sibling behind all cards
-    // 2) contentHazeState: live scrollable content behind the floating dock
+    // Two-tier optical capture architecture for genuine Liquid Glass at locked 120 FPS:
+    // - Android 13+ (API 33+): GraphicsLayer sources drive real AGSL SDF rim refraction.
+    // - Android 12 (API 31–32): HazeState drives GPU RenderEffect blur fallback.
+    // 1) backdropSource: architectural light field (Layer 1) for controls inside scrollable screens
+    // 2) contentSource: Layer 1 + Layer 2 composite for floating Layer 3 controls (FloatingPillDock)
     val backdropHazeState = remember { HazeState() }
     val contentHazeState = remember { HazeState() }
+    val backdropGraphicsLayer = rememberGraphicsLayer()
+    val contentGraphicsLayer = rememberGraphicsLayer()
+    val backdropLayerSource = remember(backdropGraphicsLayer) { LiquidLayerSource(backdropGraphicsLayer) }
+    val contentLayerSource = remember(contentGraphicsLayer) { LiquidLayerSource(contentGraphicsLayer) }
 
     CompositionLocalProvider(
         LocalBackdropHazeState provides backdropHazeState,
-        LocalContentHazeState provides contentHazeState
+        LocalContentHazeState provides contentHazeState,
+        LocalBackdropLayerSource provides if (enableOpticalCapture) backdropLayerSource else null,
+        LocalContentLayerSource provides if (enableOpticalCapture) contentLayerSource else null
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (sheetBackdropBlur > 0.dp) Modifier.blur(sheetBackdropBlur) else Modifier)
         ) {
-            // Layer 1: Architectural diffused light backdrop (haze source for cards & pills)
-            LiquidGlassBackdrop(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .hazeSource(state = backdropHazeState)
-                    .hazeSource(state = contentHazeState, zIndex = 0f)
-            )
-
-            // Layer 2: Active screen content (centered max-width 720dp on tablets / Samsung DeX)
+            // Composite container recorded for Layer 3 (FloatingPillDock) real-time optical refraction
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .hazeSource(state = contentHazeState, zIndex = 1f),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                val activeDestination = if (showSettings) "SETTINGS" else selectedTab.name
-                AnimatedContent(
-                    targetState = activeDestination,
-                    modifier = Modifier
-                        .widthIn(max = 720.dp)
-                        .fillMaxSize(),
-                    transitionSpec = {
-                        val order = mapOf(
-                            PlatitalkTab.HOME.name to 0,
-                            PlatitalkTab.BUDGET.name to 1,
-                            PlatitalkTab.CHARTS.name to 2,
-                            PlatitalkTab.SEARCH.name to 3,
-                            "SETTINGS" to 4
-                        )
-                        val from = order[initialState] ?: 0
-                        val to = order[targetState] ?: 0
-                        if (targetState == "SETTINGS" || initialState == "SETTINGS") {
-                            val dir = if (targetState == "SETTINGS") 1 else -1
-                            (fadeIn(tween(180)) + slideInHorizontally(tween(210)) { (it * 0.08f * dir).toInt() }) togetherWith
-                                (fadeOut(tween(140)) + slideOutHorizontally(tween(180)) { (-it * 0.05f * dir).toInt() })
+                    .then(
+                        if (enableOpticalCapture) {
+                            Modifier.recordLiquidLayerSource(contentLayerSource)
                         } else {
-                            val dir = if (to >= from) 1 else -1
-                            (fadeIn(tween(170)) + slideInHorizontally(tween(200)) { (it * 0.07f * dir).toInt() }) togetherWith
-                                (fadeOut(tween(130)) + slideOutHorizontally(tween(170)) { (-it * 0.05f * dir).toInt() })
+                            Modifier
                         }
-                    },
-                    label = "screen_transition"
-                ) { destination ->
-                    when (destination) {
-                        "SETTINGS" -> SettingsScreen(
-                            uiState = settingsState,
-                            updateState = updateState,
-                            onThemeModeSelected = settingsViewModel::setThemeMode,
-                            onGlassIntensitySelected = settingsViewModel::setGlassIntensity,
-                            onToggleHaptics = settingsViewModel::setHapticsEnabled,
-                            onBudgetCoachToneSelected = settingsViewModel::setBudgetCoachTone,
-                            onToggleBudgetNotifications = settingsViewModel::setBudgetNotificationsEnabled,
-                            onToggleReminders = settingsViewModel::toggleRemindersEnabled,
-                            onAddReminderTime = settingsViewModel::addReminderTime,
-                            onRemoveReminderTime = settingsViewModel::removeReminderTime,
-                            onToggleReminderDay = settingsViewModel::toggleReminderDay,
-                            onToggleSmartMode = settingsViewModel::toggleSmartMode,
-                            onToggleQuickReply = settingsViewModel::toggleQuickReply,
-                            onSendTestNotification = settingsViewModel::sendTestNotification,
-                            onOpenNewSubscription = { showNewSubscriptionSheet = true },
-                            onEditSubscription = { editingSubscription = it },
-                            onToggleSubscriptionActive = settingsViewModel::toggleSubscriptionActive,
-                            onExportCsvUri = settingsViewModel::exportCsvToUri,
-                            onImportCsvUri = settingsViewModel::importCsvFromUri,
-                            defaultExportFileName = settingsViewModel::defaultExportFileName,
-                            onClearFeedback = settingsViewModel::clearFeedback,
-                            onCheckForUpdate = updateViewModel::checkManually,
-                            onBackClick = { showSettings = false }
+                    )
+            ) {
+                // Layer 1: Architectural diffused light backdrop (source for in-screen controls)
+                LiquidGlassBackdrop(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (enableOpticalCapture) {
+                                Modifier.recordLiquidLayerSource(backdropLayerSource)
+                            } else {
+                                Modifier
+                            }
                         )
+                        .hazeSource(state = backdropHazeState)
+                        .hazeSource(state = contentHazeState, zIndex = 0f)
+                )
 
-                        PlatitalkTab.BUDGET.name -> BudgetScreen(
-                            uiState = budgetState,
-                            onSaveCategoryLimit = budgetViewModel::saveCategoryLimit,
-                            onResetCategoryLimit = budgetViewModel::resetCategoryLimit,
-                            onSaveSavingsGoal = budgetViewModel::saveSavingsGoal,
-                            onSettingsClick = { showSettings = true }
-                        )
+                // Layer 2: Active screen content (centered max-width 720dp on tablets / Samsung DeX)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .hazeSource(state = contentHazeState, zIndex = 1f),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    val activeDestination = if (showSettings) "SETTINGS" else selectedTab.name
+                    AnimatedContent(
+                        targetState = activeDestination,
+                        modifier = Modifier
+                            .widthIn(max = 720.dp)
+                            .fillMaxSize(),
+                        transitionSpec = {
+                            val order = mapOf(
+                                PlatitalkTab.HOME.name to 0,
+                                PlatitalkTab.BUDGET.name to 1,
+                                PlatitalkTab.CHARTS.name to 2,
+                                PlatitalkTab.SEARCH.name to 3,
+                                "SETTINGS" to 4
+                            )
+                            val from = order[initialState] ?: 0
+                            val to = order[targetState] ?: 0
+                            if (targetState == "SETTINGS" || initialState == "SETTINGS") {
+                                val dir = if (targetState == "SETTINGS") 1 else -1
+                                (fadeIn(tween(180)) + slideInHorizontally(tween(210)) { (it * 0.08f * dir).toInt() }) togetherWith
+                                    (fadeOut(tween(140)) + slideOutHorizontally(tween(180)) { (-it * 0.05f * dir).toInt() })
+                            } else {
+                                val dir = if (to >= from) 1 else -1
+                                (fadeIn(tween(170)) + slideInHorizontally(tween(200)) { (it * 0.07f * dir).toInt() }) togetherWith
+                                    (fadeOut(tween(130)) + slideOutHorizontally(tween(170)) { (-it * 0.05f * dir).toInt() })
+                            }
+                        },
+                        label = "screen_transition"
+                    ) { destination ->
+                        when (destination) {
+                            "SETTINGS" -> SettingsScreen(
+                                uiState = settingsState,
+                                updateState = updateState,
+                                onThemeModeSelected = settingsViewModel::setThemeMode,
+                                onGlassIntensitySelected = settingsViewModel::setGlassIntensity,
+                                onToggleReduceTransparency = settingsViewModel::setReduceTransparency,
+                                onToggleHaptics = settingsViewModel::setHapticsEnabled,
+                                onBudgetCoachToneSelected = settingsViewModel::setBudgetCoachTone,
+                                onToggleBudgetNotifications = settingsViewModel::setBudgetNotificationsEnabled,
+                                onToggleReminders = settingsViewModel::toggleRemindersEnabled,
+                                onAddReminderTime = settingsViewModel::addReminderTime,
+                                onRemoveReminderTime = settingsViewModel::removeReminderTime,
+                                onToggleReminderDay = settingsViewModel::toggleReminderDay,
+                                onToggleSmartMode = settingsViewModel::toggleSmartMode,
+                                onToggleQuickReply = settingsViewModel::toggleQuickReply,
+                                onSendTestNotification = settingsViewModel::sendTestNotification,
+                                onOpenNewSubscription = { showNewSubscriptionSheet = true },
+                                onEditSubscription = { editingSubscription = it },
+                                onToggleSubscriptionActive = settingsViewModel::toggleSubscriptionActive,
+                                onExportCsvUri = settingsViewModel::exportCsvToUri,
+                                onImportCsvUri = settingsViewModel::importCsvFromUri,
+                                defaultExportFileName = settingsViewModel::defaultExportFileName,
+                                onClearFeedback = settingsViewModel::clearFeedback,
+                                onCheckForUpdate = updateViewModel::checkManually,
+                                onBackClick = { showSettings = false }
+                            )
 
-                        PlatitalkTab.CHARTS.name -> ChartsScreen(
-                            uiState = chartsState,
-                            onPeriodSelected = chartsViewModel::onPeriodSelected,
-                            onPreviousMonth = chartsViewModel::onPreviousMonth,
-                            onNextMonth = chartsViewModel::onNextMonth,
-                            onSelectMonth = chartsViewModel::onSelectMonth,
-                            onFocusSelected = chartsViewModel::onFocusSelected,
-                            onCategorySelected = chartsViewModel::onCategorySelected,
-                            onDaySelected = chartsViewModel::onDaySelected,
-                            onTransactionClick = { editingTransaction = it },
-                            onSettingsClick = { showSettings = true }
-                        )
+                            PlatitalkTab.BUDGET.name -> BudgetScreen(
+                                uiState = budgetState,
+                                onSaveCategoryLimit = budgetViewModel::saveCategoryLimit,
+                                onResetCategoryLimit = budgetViewModel::resetCategoryLimit,
+                                onSaveSavingsGoal = budgetViewModel::saveSavingsGoal,
+                                onSettingsClick = { showSettings = true }
+                            )
 
-                        PlatitalkTab.SEARCH.name -> SearchScreen(
-                            uiState = searchState,
-                            onQueryChanged = searchViewModel::onQueryChanged,
-                            onFilterSelected = searchViewModel::onFilterSelected,
-                            onCategoryToggled = searchViewModel::onCategoryToggled,
-                            onClearAll = searchViewModel::clearAll,
-                            onTransactionClick = { editingTransaction = it },
-                            onSettingsClick = { showSettings = true }
-                        )
+                            PlatitalkTab.CHARTS.name -> ChartsScreen(
+                                uiState = chartsState,
+                                onPeriodSelected = chartsViewModel::onPeriodSelected,
+                                onPreviousMonth = chartsViewModel::onPreviousMonth,
+                                onNextMonth = chartsViewModel::onNextMonth,
+                                onSelectMonth = chartsViewModel::onSelectMonth,
+                                onFocusSelected = chartsViewModel::onFocusSelected,
+                                onCategorySelected = chartsViewModel::onCategorySelected,
+                                onDaySelected = chartsViewModel::onDaySelected,
+                                onTransactionClick = { editingTransaction = it },
+                                onSettingsClick = { showSettings = true }
+                            )
 
-                        else -> HomeScreen(
-                            uiState = homeState,
-                            updateState = updateState,
-                            budgetState = budgetState,
-                            onPreviousMonth = homeViewModel::onPreviousMonth,
-                            onNextMonth = homeViewModel::onNextMonth,
-                            onToggleAllTime = homeViewModel::onToggleAllTime,
-                            onFilterSelected = homeViewModel::onFilterSelected,
-                            onNlpInputChanged = homeViewModel::onNlpInputChanged,
-                            onSubmitNlp = homeViewModel::submitNaturalLanguageInput,
-                            onTransactionClick = { editingTransaction = it },
-                            onBellClick = { showSettings = true },
-                            onDismissBanner = homeViewModel::clearStatusBanner,
-                            onOpenUpdateSheet = updateViewModel::openUpdateSheet,
-                            onDismissUpdateBanner = updateViewModel::dismissBanner,
-                            onOpenBudget = { selectedTab = PlatitalkTab.BUDGET },
-                            onOpenAdjustBalance = { showAdjustBalanceSheet = true }
-                        )
+                            PlatitalkTab.SEARCH.name -> SearchScreen(
+                                uiState = searchState,
+                                onQueryChanged = searchViewModel::onQueryChanged,
+                                onFilterSelected = searchViewModel::onFilterSelected,
+                                onCategoryToggled = searchViewModel::onCategoryToggled,
+                                onClearAll = searchViewModel::clearAll,
+                                onTransactionClick = { editingTransaction = it },
+                                onSettingsClick = { showSettings = true }
+                            )
+
+                            else -> HomeScreen(
+                                uiState = homeState,
+                                updateState = updateState,
+                                budgetState = budgetState,
+                                onPreviousMonth = homeViewModel::onPreviousMonth,
+                                onNextMonth = homeViewModel::onNextMonth,
+                                onToggleAllTime = homeViewModel::onToggleAllTime,
+                                onFilterSelected = homeViewModel::onFilterSelected,
+                                onNlpInputChanged = homeViewModel::onNlpInputChanged,
+                                onSubmitNlp = homeViewModel::submitNaturalLanguageInput,
+                                onTransactionClick = { editingTransaction = it },
+                                onBellClick = { showSettings = true },
+                                onDismissBanner = homeViewModel::clearStatusBanner,
+                                onOpenUpdateSheet = updateViewModel::openUpdateSheet,
+                                onDismissUpdateBanner = updateViewModel::dismissBanner,
+                                onOpenBudget = { selectedTab = PlatitalkTab.BUDGET },
+                                onOpenAdjustBalance = { showAdjustBalanceSheet = true }
+                            )
+                        }
                     }
                 }
+            }
+
+            // Bottom Scroll Edge Effect: softens scrolling rows entering the floating dock zone
+            // while keeping Layer 3 refractive controls visually distinct.
+            AnimatedVisibility(
+                visible = !showSettings,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(120)),
+                modifier = Modifier.align(Alignment.BottomCenter)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(108.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to ComposeColor.Transparent,
+                                0.52f to colors.scrollEdgeScrim.copy(alpha = if (reduceTransparency) 0.85f else 0.30f),
+                                1.0f to colors.scrollEdgeScrim.copy(alpha = if (reduceTransparency) 0.98f else 0.68f)
+                            )
+                        )
+                )
             }
 
             // Layer 3: Floating Liquid Glass Pill Dock (3 tabs in Month 1; 4th dynamic Meta tab after unlock)

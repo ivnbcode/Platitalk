@@ -1,0 +1,71 @@
+package com.platitalk.app.ui.theme
+
+import com.platitalk.app.domain.model.GlassIntensity
+import com.platitalk.app.domain.model.UserPreferences
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LiquidGlassOpticalSpecTest {
+
+    @Test
+    fun glassIntensityMatchesIos27OpticalDefaultsAndBounds() {
+        val balanced = GlassIntensity.EQUILIBRADO
+        assertEquals(6f, balanced.blurDp, 0.01f)
+        assertEquals(16f, balanced.overlayBlurDp, 0.01f)
+        assertEquals(0.70f, balanced.refractionStrength, 0.01f)
+
+        GlassIntensity.entries.forEach { intensity ->
+            assertTrue(
+                "Control blur (${intensity.blurDp}) must stay lower than overlay blur (${intensity.overlayBlurDp})",
+                intensity.blurDp < intensity.overlayBlurDp
+            )
+            assertTrue(
+                "Chromatic dispersion (${intensity.dispersionStrength}) must remain subtle (<= 0.20)",
+                intensity.dispersionStrength in 0f..0.20f
+            )
+            assertTrue(
+                "Refraction (${intensity.refractionStrength}) must be in (0, 1]",
+                intensity.refractionStrength > 0f && intensity.refractionStrength <= 1f
+            )
+        }
+
+        // Ultraclear refracts more crisply than balanced, which refracts more than tinted
+        assertTrue(GlassIntensity.SUTIL.refractionStrength > GlassIntensity.EQUILIBRADO.refractionStrength)
+        assertTrue(GlassIntensity.EQUILIBRADO.refractionStrength > GlassIntensity.INTENSO.refractionStrength)
+    }
+
+    @Test
+    fun contentLayerSurfacesStayHighOpacityForTabularLegibility() {
+        GlassIntensity.entries.forEach { intensity ->
+            val light = porcelanaColors(intensity, reduceTransparency = false)
+            val dark = grafitoColors(intensity, reduceTransparency = false)
+
+            assertTrue("Light content surface must be near-opaque", light.contentSurface.alpha >= 0.83f)
+            assertTrue("Dark content surface must be near-opaque", dark.contentSurface.alpha >= 0.85f)
+            assertTrue("Light functional glass must stay translucent", light.glassBg.alpha <= 0.40f)
+            assertTrue("Dark functional glass must stay translucent", dark.glassBg.alpha <= 0.40f)
+        }
+    }
+
+    @Test
+    fun reduceTransparencyOverrideForcesOpaqueSurfacesAcrossAllIntensities() {
+        assertFalse(UserPreferences().reduceTransparency)
+
+        GlassIntensity.entries.forEach { intensity ->
+            val lightOpaque = porcelanaColors(intensity, reduceTransparency = true)
+            val darkOpaque = grafitoColors(intensity, reduceTransparency = true)
+
+            assertEquals(1f, lightOpaque.glassBg.alpha, 0.001f)
+            assertEquals(1f, lightOpaque.glassBgStrong.alpha, 0.001f)
+            assertEquals(1f, lightOpaque.glassSheetBg.alpha, 0.001f)
+            assertEquals(1f, lightOpaque.contentSurface.alpha, 0.001f)
+
+            assertEquals(1f, darkOpaque.glassBg.alpha, 0.001f)
+            assertEquals(1f, darkOpaque.glassBgStrong.alpha, 0.001f)
+            assertEquals(1f, darkOpaque.glassSheetBg.alpha, 0.001f)
+            assertEquals(1f, darkOpaque.contentSurface.alpha, 0.001f)
+        }
+    }
+}

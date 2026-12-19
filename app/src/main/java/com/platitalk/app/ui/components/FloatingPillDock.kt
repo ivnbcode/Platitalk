@@ -1,11 +1,13 @@
 package com.platitalk.app.ui.components
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.platitalk.app.ui.theme.GlassSurfaceRole
 import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
@@ -64,6 +67,7 @@ fun FloatingPillDock(
     modifier: Modifier = Modifier
 ) {
     val colors = PlatitalkTheme.colors
+    val reduceTransparency = PlatitalkTheme.reduceTransparency
     val haptics = LocalPlatitalkHaptics.current
     val density = LocalDensity.current
     val tabs = remember(showBudgetTab) {
@@ -84,16 +88,17 @@ fun FloatingPillDock(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Real-time Liquid Glass floating pill dock (blurs live scrolling content underneath at 120 FPS)
+        // Real-time Liquid Glass floating pill dock:
+        // Refracts live scrolling transactions & charts along its curved SDF rim at 120 Hz.
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .height(62.dp)
                 .liquidGlass(
                     shape = CircleShape,
-                    strong = false,
                     liveContentBlur = true,
-                    elevation = 16.dp
+                    elevation = 16.dp,
+                    role = GlassSurfaceRole.CONTROL
                 )
                 .padding(4.dp)
         ) {
@@ -108,39 +113,23 @@ fun FloatingPillDock(
                 label = "dock_indicator_pos"
             )
 
-            val lensBorder = remember(colors.glassSpecularBright, colors.glassSpecularBottom) {
-                Brush.verticalGradient(
-                    colors = listOf(colors.glassSpecularBright, colors.glassSpecularBottom)
-                )
-            }
-            val lensSheen = remember(colors.glassInnerSheen) {
-                Brush.verticalGradient(
-                    colors = listOf(colors.glassInnerSheen, Color.Transparent)
-                )
-            }
-
-            // Pure GPU-translated translucent liquid crystal active lens with elastic stretch at 120 Hz
+            // Concentric zero-frost optical magnifying lens gliding over the active tab at 120 Hz
             Box(
                 modifier = Modifier
                     .graphicsLayer {
                         val travel = kotlin.math.abs(animatedPos - selectedIndex.toFloat()).coerceIn(0f, 1f)
                         translationX = animatedPos * tabWidthPx
-                        scaleX = 1f + (travel * 0.075f)
-                        scaleY = 1f - (travel * 0.035f)
+                        scaleX = 1f + (travel * 0.085f)
+                        scaleY = 1f - (travel * 0.04f)
                     }
                     .width(tabWidth)
                     .fillMaxHeight()
-                    .shadow(
-                        elevation = 5.dp,
+                    .liquidGlass(
                         shape = CircleShape,
-                        clip = false,
-                        ambientColor = colors.glassShadow,
-                        spotColor = colors.glassShadow
+                        liveContentBlur = true,
+                        elevation = 4.dp,
+                        role = GlassSurfaceRole.LENS
                     )
-                    .clip(CircleShape)
-                    .background(colors.glassLensBg)
-                    .background(lensSheen)
-                    .border(1.0.dp, lensBorder, CircleShape)
             )
 
             Row(modifier = Modifier.fillMaxSize()) {
@@ -184,19 +173,33 @@ fun FloatingPillDock(
             }
         }
 
-        // Tactile monochrome voice microphone orb with smoked crystal finish & specular glass rim
+        // Prominent primary action orb (Apple HIG: reserve tinted prominent treatment for primary action)
+        // Features directional specular rim, darkened separation edge, and inner illumination on press.
         val orbInteraction = remember { MutableInteractionSource() }
-        val orbRimBrush = remember(colors.glassSpecularBright, colors.glassSpecularBottom) {
-            Brush.verticalGradient(
-                colors = listOf(colors.glassSpecularBright, colors.glassSpecularBottom)
-            )
+        val orbPressed by orbInteraction.collectIsPressedAsState()
+        val orbPressGlow by animateFloatAsState(
+            targetValue = if (orbPressed) 1f else 0f,
+            animationSpec = spring(
+                dampingRatio = 0.72f,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "voice_orb_inner_glow"
+        )
+        val orbRimBrush = remember(colors.glassSpecularBright, colors.glassSpecularBottom, reduceTransparency) {
+            if (reduceTransparency) {
+                Brush.verticalGradient(listOf(colors.glassBorder, colors.glassBorder))
+            } else {
+                Brush.linearGradient(
+                    0.0f to colors.glassSpecularBright,
+                    0.35f to colors.glassSpecularMid,
+                    1.0f to colors.glassSpecularBottom
+                )
+            }
         }
         val orbSheenBrush = remember(colors.isDark) {
             Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = if (colors.isDark) 0.28f else 0.20f),
-                    Color.Transparent
-                )
+                0.0f to Color.White.copy(alpha = if (colors.isDark) 0.30f else 0.24f),
+                0.42f to Color.Transparent
             )
         }
         Box(
@@ -204,15 +207,30 @@ fun FloatingPillDock(
                 .size(62.dp)
                 .liquidPressScale(orbInteraction, pressedScale = 0.91f)
                 .shadow(
-                    elevation = 16.dp,
+                    elevation = if (reduceTransparency) 4.dp else 16.dp,
                     shape = CircleShape,
                     clip = false,
                     ambientColor = colors.glassShadow,
                     spotColor = colors.glassShadow
                 )
                 .clip(CircleShape)
-                .background(colors.primaryBg.copy(alpha = 0.88f))
-                .background(orbSheenBrush)
+                .background(colors.primaryBg.copy(alpha = if (reduceTransparency) 1f else 0.90f))
+                .then(if (!reduceTransparency) Modifier.background(orbSheenBrush) else Modifier)
+                .then(
+                    if (orbPressGlow > 0.01f) {
+                        Modifier.background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.28f * orbPressGlow),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .border(0.8.dp, colors.glassDarkRim, CircleShape)
                 .border(1.15.dp, orbRimBrush, CircleShape)
                 .semantics { contentDescription = "Dictar movimiento por voz" }
                 .clickable(

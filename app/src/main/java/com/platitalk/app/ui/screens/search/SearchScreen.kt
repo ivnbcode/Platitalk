@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,9 @@ import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
+import com.platitalk.app.ui.theme.contentSurface
 import com.platitalk.app.ui.theme.liquidGlass
+import com.platitalk.app.ui.theme.liquidPressScale
 import com.platitalk.app.ui.theme.tabularNumbers
 
 @Composable
@@ -89,11 +92,21 @@ fun SearchScreen(
                     color = colors.inkPrimary
                 )
 
+                val settingsInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
-                        .clickable {
+                        .liquidPressScale(settingsInteraction, pressedScale = 0.91f)
+                        .liquidGlass(
+                            shape = CircleShape,
+                            strong = false,
+                            elevation = 3.dp,
+                            interactionSource = settingsInteraction
+                        )
+                        .clickable(
+                            interactionSource = settingsInteraction,
+                            indication = null
+                        ) {
                             haptics.navClick()
                             onSettingsClick()
                         },
@@ -201,12 +214,12 @@ fun SearchScreen(
             }
         }
 
-        // Compact live summary of matched items
+        // Compact live summary of matched items (Content Layer for clear tabular figures)
         item(key = "search_summary", contentType = "summary") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlass(shape = RoundedCornerShape(18.dp), strong = false, elevation = 3.dp)
+                    .contentSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically

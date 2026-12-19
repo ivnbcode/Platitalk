@@ -7,7 +7,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -141,9 +140,11 @@ fun MonthSelectorPill(
                 modifier = Modifier
                     .height(40.dp)
                     .liquidPressScale(allInteraction, pressedScale = 0.94f)
-                    .liquidGlass(shape = CircleShape, strong = isAllTime, elevation = 3.dp)
-                    .then(
-                        if (isAllTime) Modifier.background(colors.glassLensBg) else Modifier
+                    .liquidGlass(
+                        shape = CircleShape,
+                        strong = isAllTime,
+                        elevation = 3.dp,
+                        interactionSource = allInteraction
                     )
                     .clickable(
                         interactionSource = allInteraction,

@@ -33,9 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.platitalk.app.ui.theme.GlassSurfaceRole
 import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
+import com.platitalk.app.ui.theme.liquidPressScale
 
 @Composable
 fun <T> SlidingSegmentedControl(
@@ -44,21 +46,37 @@ fun <T> SlidingSegmentedControl(
     labelProvider: (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = 42.dp
+    height: Dp = 42.dp,
+    embedded: Boolean = false
 ) {
     if (options.isEmpty()) return
     val colors = PlatitalkTheme.colors
+    val reduceTransparency = PlatitalkTheme.reduceTransparency
     val haptics = LocalPlatitalkHaptics.current
     val density = LocalDensity.current
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
 
-    BoxWithConstraints(
-        modifier = modifier
+    val trackModifier = if (embedded) {
+        modifier
             .fillMaxWidth()
             .height(height)
-            .liquidGlass(shape = CircleShape, strong = false, elevation = 3.dp)
+            .clip(CircleShape)
+            .background(colors.embeddedTrackBg)
+            .border(0.75.dp, colors.contentSurfaceBorder, CircleShape)
             .padding(3.dp)
-    ) {
+    } else {
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .liquidGlass(
+                shape = CircleShape,
+                elevation = 3.dp,
+                role = GlassSurfaceRole.CONTROL
+            )
+            .padding(3.dp)
+    }
+
+    BoxWithConstraints(modifier = trackModifier) {
         val segmentWidth = maxWidth / options.size
         val segmentWidthPx = with(density) { segmentWidth.toPx() }
         val animatedPosition by animateFloatAsState(
@@ -70,10 +88,14 @@ fun <T> SlidingSegmentedControl(
             label = "segment_thumb_pos"
         )
 
-        val thumbBorderBrush = remember(colors.glassSpecularBright, colors.glassSpecularBottom) {
-            Brush.verticalGradient(
-                colors = listOf(colors.glassSpecularBright, colors.glassSpecularBottom)
-            )
+        val thumbBorderBrush = remember(colors.glassSpecularBright, colors.glassSpecularBottom, reduceTransparency) {
+            if (reduceTransparency) {
+                Brush.verticalGradient(listOf(colors.glassBorder, colors.glassBorder))
+            } else {
+                Brush.verticalGradient(
+                    colors = listOf(colors.glassSpecularBright, colors.glassSpecularBottom)
+                )
+            }
         }
         val thumbSheenBrush = remember(colors.glassInnerSheen) {
             Brush.verticalGradient(
@@ -81,7 +103,7 @@ fun <T> SlidingSegmentedControl(
             )
         }
 
-        // Pure GPU-translated liquid crystal thumb with subtle elastic stretch (zero relayouts at 120 Hz)
+        // Pure GPU-translated concentric crystal thumb with elastic stretch at 120 Hz
         Box(
             modifier = Modifier
                 .graphicsLayer {
@@ -93,15 +115,16 @@ fun <T> SlidingSegmentedControl(
                 .width(segmentWidth)
                 .fillMaxHeight()
                 .shadow(
-                    elevation = 4.dp,
+                    elevation = if (reduceTransparency) 1.dp else 4.dp,
                     shape = CircleShape,
                     clip = false,
                     ambientColor = colors.glassShadow,
                     spotColor = colors.glassShadow
                 )
                 .clip(CircleShape)
-                .background(colors.glassLensBg)
-                .background(thumbSheenBrush)
+                .background(if (embedded) colors.glassSolidBg else colors.glassLensBg)
+                .then(if (!reduceTransparency) Modifier.background(thumbSheenBrush) else Modifier)
+                .border(0.7.dp, colors.glassDarkRim, CircleShape)
                 .border(0.95.dp, thumbBorderBrush, CircleShape)
         )
 
@@ -113,6 +136,7 @@ fun <T> SlidingSegmentedControl(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .liquidPressScale(interactionSource, pressedScale = 0.96f)
                         .clip(CircleShape)
                         .clickable(
                             interactionSource = interactionSource,

@@ -16,16 +16,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.platitalk.app.ui.theme.GlassSurfaceRole
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
 
+/**
+ * Content-layer card surface for transaction groups, charts, KPIs, and settings sections.
+ * Follows the two-layer Liquid Glass rule: content lives on clean, near-opaque architectural
+ * surfaces for maximum tabular-number legibility, reserving refractive optical glass for
+ * floating controls and navigation. Pass [role] = [GlassSurfaceRole.CONTROL] or [GlassSurfaceRole.OVERLAY]
+ * only for genuinely floating overlay cards.
+ */
 @Composable
 fun LiquidGlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
     strong: Boolean = false,
     liveContentBlur: Boolean = false,
-    elevation: Dp = 4.dp,
+    elevation: Dp = 2.dp,
+    role: GlassSurfaceRole = if (liveContentBlur) GlassSurfaceRole.CONTROL else GlassSurfaceRole.CONTENT,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -35,7 +44,8 @@ fun LiquidGlassCard(
                 shape = shape,
                 strong = strong,
                 liveContentBlur = liveContentBlur,
-                elevation = elevation
+                elevation = elevation,
+                role = role
             )
             .padding(contentPadding),
         content = content
