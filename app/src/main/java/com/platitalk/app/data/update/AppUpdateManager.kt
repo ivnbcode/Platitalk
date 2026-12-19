@@ -13,7 +13,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,7 +23,8 @@ data class UpdateInfo(
     val versionCode: Int,
     val versionName: String,
     val apkUrl: String,
-    val changelog: String
+    val changelog: String,
+    val sha256: String? = null
 )
 
 sealed interface UpdateCheckResult {
@@ -40,9 +43,27 @@ class AppUpdateManager @Inject constructor(
         private const val CONNECT_TIMEOUT_MS = 6_000
         private const val READ_TIMEOUT_MS = 10_000
         private const val MAX_REDIRECTS = 5
+        private const val MAX_APK_BYTES = 100L * 1024L * 1024L // 100 MB ceiling
 
         private val INT_FIELD_REGEX_TEMPLATE = """"%s"\s*:\s*(\d+)"""
         private val STRING_FIELD_REGEX_TEMPLATE = """"%s"\s*:\s*"((?:\\.|[^"\\])*)""""
+        private val SHA256_HEX_REGEX = Regex("^[a-fA-F0-9]{64}$")
+
+        private val TRUSTED_EXACT_HOSTS = setOf(
+            "github.com",
+            "raw.githubusercontent.com",
+            "objects.githubusercontent.com",
+            "release-assets.githubusercontent.com"
+        )
+
+        internal fun isTrustedUpdateUrl(urlString: String): Boolean {
+            val uri = runCatching { URI(urlString) }.getOrNull() ?: return false
+            if (!uri.scheme.equals("https", ignoreCase = true)) return false
+            val host = uri.host?.lowercase() ?: return false
+            return host in TRUSTED_EXACT_HOSTS ||
+                host.endsWith(".githubusercontent.com") ||
+                host.endsWith(".github.com")
+        }
 
         internal fun parseManifestJson(rawJson: String): UpdateInfo? {
             val trimmed = rawJson.trim()
@@ -53,15 +74,21 @@ class AppUpdateManager @Inject constructor(
             val versionName = extractStringField(trimmed, "versionName").trim()
             val apkUrl = extractStringField(trimmed, "apkUrl").trim()
             val changelog = extractStringField(trimmed, "changelog").trim()
+            val rawSha256 = extractStringField(trimmed, "sha256").trim()
 
-            return if (versionCode <= 0 || versionName.isEmpty() || !apkUrl.startsWith("https://")) {
+            if (rawSha256.isNotEmpty() && !SHA256_HEX_REGEX.matches(rawSha256)) {
+                return null
+            }
+
+            return if (versionCode <= 0 || versionName.isEmpty() || !isTrustedUpdateUrl(apkUrl)) {
                 null
             } else {
                 UpdateInfo(
                     versionCode = versionCode,
                     versionName = versionName,
                     apkUrl = apkUrl,
-                    changelog = changelog.ifEmpty { "Mejoras de rendimiento y correcciones." }
+                    changelog = changelog.ifEmpty { "Mejoras de rendimiento y correcciones." },
+                    sha256 = rawSha256.lowercase().ifEmpty { null }
                 )
             }
         }
@@ -78,6 +105,19 @@ class AppUpdateManager @Inject constructor(
 
         internal fun isNewerVersion(remote: UpdateInfo, currentVersionCode: Int): Boolean =
             remote.versionCode > currentVersionCode
+
+        internal fun computeSha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    digest.update(buffer, 0, read)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
     }
 
     suspend fun checkForUpdate(
@@ -109,6 +149,10 @@ class AppUpdateManager @Inject constructor(
         onProgress: (progress: Float, downloadedBytes: Long, totalBytes: Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
+            if (!isTrustedUpdateUrl(info.apkUrl)) {
+                error("Origen de actualización no confiable")
+            }
+
             val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
             // Remove older cached APKs to keep storage lean
             updatesDir.listFiles()?.forEach { it.delete() }
@@ -123,6 +167,9 @@ class AppUpdateManager @Inject constructor(
                     error("El servidor respondió HTTP ${conn.responseCode}")
                 }
                 val totalBytes = conn.contentLengthLong
+                if (totalBytes > MAX_APK_BYTES) {
+                    error("El archivo APK excede el tamaño máximo permitido")
+                }
                 var downloaded = 0L
 
                 conn.inputStream.use { input ->
@@ -130,8 +177,11 @@ class AppUpdateManager @Inject constructor(
                         val buffer = ByteArray(16 * 1024)
                         var read = input.read(buffer)
                         while (read >= 0) {
-                            output.write(buffer, 0, read)
                             downloaded += read
+                            if (downloaded > MAX_APK_BYTES) {
+                                error("El archivo APK excede el tamaño máximo permitido")
+                            }
+                            output.write(buffer, 0, read)
                             val fraction = if (totalBytes > 0L) {
                                 (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
                             } else {
@@ -151,6 +201,16 @@ class AppUpdateManager @Inject constructor(
             if (!tempFile.exists() || tempFile.length() < 100_000L || !hasZipMagicHeader(tempFile)) {
                 tempFile.delete()
                 error("El archivo descargado no es un APK válido")
+            }
+
+            // Cryptographic integrity check when manifest provides SHA-256
+            val expectedSha = info.sha256
+            if (!expectedSha.isNullOrBlank()) {
+                val actualSha = computeSha256(tempFile)
+                if (!actualSha.equals(expectedSha, ignoreCase = true)) {
+                    tempFile.delete()
+                    error("La verificación de integridad (SHA-256) del APK falló")
+                }
             }
 
             if (targetFile.exists()) targetFile.delete()
@@ -201,6 +261,9 @@ class AppUpdateManager @Inject constructor(
     ): HttpURLConnection {
         var currentUrl = urlString
         repeat(MAX_REDIRECTS) {
+            if (!isTrustedUpdateUrl(currentUrl)) {
+                error("Se bloqueó una redirección hacia un origen no confiable")
+            }
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = CONNECT_TIMEOUT_MS

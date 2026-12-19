@@ -6,9 +6,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.compose.runtime.Immutable
 import com.platitalk.app.domain.model.AppThemeMode
 import com.platitalk.app.domain.model.BudgetCoachTone
 import com.platitalk.app.domain.model.BudgetPreferencesState
@@ -24,6 +26,12 @@ import javax.inject.Singleton
 
 private val Context.platitalkDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "platitalk_preferences"
+)
+
+@Immutable
+data class BackupStatusInfo(
+    val lastBackupAtEpochMs: Long? = null,
+    val lastBackupEncrypted: Boolean = false
 )
 
 @Singleton
@@ -50,6 +58,18 @@ class PreferencesDataStore @Inject constructor(
         val BUDGET_NOTIFIED_EVENTS_MONTH = stringPreferencesKey("budget_notified_events_month")
         val BUDGET_NOTIFIED_EVENTS = stringSetPreferencesKey("budget_notified_events")
         val BUDGET_LAST_VERDICT_MONTH = stringPreferencesKey("budget_last_verdict_month")
+
+        // Backup metadata (local status indicator, not serialized inside backup payload)
+        val LAST_BACKUP_TIMESTAMP_MS = longPreferencesKey("last_backup_timestamp_ms")
+        val LAST_BACKUP_ENCRYPTED = booleanPreferencesKey("last_backup_encrypted")
+    }
+
+    val backupStatus: Flow<BackupStatusInfo> = context.platitalkDataStore.data.map { prefs ->
+        val ts = prefs[Keys.LAST_BACKUP_TIMESTAMP_MS]?.takeIf { it > 0L }
+        BackupStatusInfo(
+            lastBackupAtEpochMs = ts,
+            lastBackupEncrypted = prefs[Keys.LAST_BACKUP_ENCRYPTED] ?: false
+        )
     }
 
     val userPreferences: Flow<UserPreferences> = context.platitalkDataStore.data.map { prefs ->
@@ -202,5 +222,45 @@ class PreferencesDataStore @Inject constructor(
             prefs[Keys.REMINDER_QUICK_REPLY] = updated.quickReplyEnabled
         }
         return updated
+    }
+
+    suspend fun recordBackupExport(timestampMs: Long, encrypted: Boolean) {
+        context.platitalkDataStore.edit { prefs ->
+            prefs[Keys.LAST_BACKUP_TIMESTAMP_MS] = timestampMs
+            prefs[Keys.LAST_BACKUP_ENCRYPTED] = encrypted
+        }
+    }
+
+    suspend fun restoreUserPreferences(restored: UserPreferences) {
+        context.platitalkDataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = restored.themeMode.name
+            prefs[Keys.GLASS_INTENSITY] = restored.glassIntensity.name
+            prefs[Keys.REDUCE_TRANSPARENCY] = restored.reduceTransparency
+            prefs[Keys.HAPTICS_ENABLED] = restored.hapticsEnabled
+
+            val reminder = restored.reminderConfig
+            prefs[Keys.REMINDERS_ENABLED] = reminder.enabled
+            prefs[Keys.REMINDER_TIMES] = reminder.times
+                .filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
+                .distinct()
+                .sorted()
+                .joinToString(",")
+            prefs[Keys.REMINDER_DAYS] = reminder.daysOfWeek
+                .filter { it in 1..7 }
+                .sorted()
+                .joinToString(",")
+            prefs[Keys.REMINDER_SMART_MODE] = reminder.smartModeOnlyIfNoEntriesToday
+            prefs[Keys.REMINDER_QUICK_REPLY] = reminder.quickReplyEnabled
+
+            val budget = restored.budget
+            prefs[Keys.BUDGET_UNLOCKED] = budget.unlocked
+            prefs[Keys.BUDGET_UNLOCK_CELEBRATED] = budget.unlockCelebrated
+            prefs[Keys.BUDGET_HIGHEST_TIER_NOTIFIED] = budget.highestTierNotified.coerceAtLeast(0)
+            prefs[Keys.BUDGET_COACH_TONE] = budget.coachTone.name
+            prefs[Keys.BUDGET_NOTIFICATIONS_ENABLED] = budget.notificationsEnabled
+            prefs[Keys.BUDGET_NOTIFIED_EVENTS_MONTH] = budget.notifiedEventsMonth
+            prefs[Keys.BUDGET_NOTIFIED_EVENTS] = budget.notifiedEvents
+            prefs[Keys.BUDGET_LAST_VERDICT_MONTH] = budget.lastVerdictMonth
+        }
     }
 }

@@ -88,4 +88,46 @@ class CsvExporterImporterTest {
         assertEquals(0, second.importedCount)
         assertEquals(4, second.skippedDuplicates)
     }
+
+    @Test
+    fun `exporter guards against CSV formula injection and importer restores clean values`() = runTest {
+        val exporter = CsvExporter()
+        val repo = FakeTxRepo()
+        val importer = CsvImporter(repo)
+
+        val csv = exporter.buildCsvString(
+            listOf(
+                Transaction(
+                    date = "2026-12-13",
+                    time = "10:15",
+                    type = TransactionType.GASTO,
+                    description = "=HYPERLINK(\"http://evil\")",
+                    category = "+Extra",
+                    amount = 9000
+                )
+            )
+        )
+
+        assertTrue(csv.contains("\"'=HYPERLINK(\"\"http://evil\"\")\""))
+        assertTrue(csv.contains("'+Extra"))
+
+        val res = importer.importFromString(csv)
+        assertEquals(1, res.importedCount)
+        assertEquals("=HYPERLINK(\"http://evil\")", repo.items[0].description)
+        assertEquals("+Extra", repo.items[0].category)
+    }
+
+    @Test
+    fun `importer rejects invalid calendar dates and normalizes invalid times`() = runTest {
+        val repo = FakeTxRepo()
+        val importer = CsvImporter(repo)
+        val csv = "Fecha,Hora,Tipo,Descripción,Categoría,Monto,Moneda,Ignorado\n" +
+            "2026-02-30,12:00,Gasto,Fecha inválida,General,5000,COP,\n" +
+            "2026-12-13,99:99,Gasto,Hora inválida,General,5000,COP,\n"
+
+        val res = importer.importFromString(csv)
+        assertEquals(1, res.importedCount)
+        assertEquals(1, res.skippedInvalid)
+        assertEquals("00:00", repo.items[0].time)
+    }
 }

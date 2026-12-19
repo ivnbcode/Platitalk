@@ -113,11 +113,18 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "releases/platitalk-v${VERSION_NAME}.apk"
 
           python3 - <<'PY'
-          import json, os, re
+          import hashlib, json, os, re
 
           version_code = int(os.environ["VERSION_CODE"])
           version_name = os.environ["VERSION_NAME"]
           input_changelog = os.environ.get("INPUT_CHANGELOG", "").strip()
+          apk_path = f"releases/platitalk-v{version_name}.apk"
+
+          sha256 = hashlib.sha256()
+          with open(apk_path, "rb") as f:
+              for chunk in iter(lambda: f.read(65536), b""):
+                  sha256.update(chunk)
+          apk_sha256 = sha256.hexdigest()
 
           latest_path = "releases/latest.json"
           existing_changelog = "Mejoras de rendimiento y correcciones."
@@ -130,6 +137,7 @@ jobs:
               "versionCode": version_code,
               "versionName": version_name,
               "apkUrl": f"https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v{version_name}.apk",
+              "sha256": apk_sha256,
               "changelog": input_changelog or existing_changelog,
           }
           with open(latest_path, "w", encoding="utf-8") as f:

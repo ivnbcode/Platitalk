@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.platitalk.app.data.local.PreferencesDataStore
 import com.platitalk.app.domain.repository.TransactionRepository
+import com.platitalk.app.security.SecurityPreferences
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ import javax.inject.Inject
 class ReminderReceiver : BroadcastReceiver() {
 
     @Inject lateinit var preferencesDataStore: PreferencesDataStore
+    @Inject lateinit var securityPreferences: SecurityPreferences
     @Inject lateinit var transactionRepository: TransactionRepository
     @Inject lateinit var notificationHelper: NotificationHelper
     @Inject lateinit var reminderScheduler: ReminderScheduler
@@ -42,6 +44,7 @@ class ReminderReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val prefs = preferencesDataStore.getSnapshot()
+                val security = securityPreferences.getSnapshot()
                 val config = prefs.reminderConfig
                 if (!config.enabled && !isSnooze) return@launch
 
@@ -52,8 +55,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     transactionRepository.countByDate(todayIso) > 0
 
                 if (!shouldSkipSmart) {
+                    val effectiveQuickReply = config.quickReplyEnabled &&
+                        (!security.appLockEnabled || security.allowQuickReplyWhenLocked)
                     notificationHelper.showDailyReminderNotification(
-                        quickReplyEnabled = config.quickReplyEnabled
+                        quickReplyEnabled = effectiveQuickReply
                     )
                 }
 

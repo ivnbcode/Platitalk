@@ -37,7 +37,8 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
 - **No olvidar tus pagos mensuales:** configura suscripciones (como internet, plataformas o gimnasio) para que se registren solas cada mes en el día que elijas.
 - **Entender en qué se va tu plata:** revisa tu balance, gráficos interactivos por categoría, comparativa diaria, evolución de tu saldo y tus mayores gastos.
 - **Recibir recordatorios útiles:** activa avisos en los horarios que prefieras y registra gastos directamente desde la notificación, sin siquiera abrir la app.
-- **Hacer copias de seguridad fáciles:** exporta o importa tu historial en CSV en tu celular o en Google Drive cuando quieras.
+- **Proteger tus finanzas en tu teléfono:** activa el bloqueo con huella, rostro o PIN del dispositivo, impide capturas y oculta tus saldos en apps recientes y notificaciones.
+- **Hacer copias de seguridad completas y seguras:** respalda y restaura todo (movimientos, gastos fijos, presupuesto y ajustes) en un archivo `.platitalk` cifrado con contraseña AES-256, o exporta e importa directo en **Excel (`.xlsx`)**, **Google Sheets** y **CSV** en tu celular o Google Drive.
 
 ---
 
@@ -56,16 +57,18 @@ Solo hablas o escribes como hablas normalmente en español —por ejemplo, *"hoy
 - En **Inicio** y **Gráficos** puedes navegar mes a mes (`‹ Mes ›`) o ver todo tu historial.
 - Entra a la pestaña **Gráficos** para ver tu promedio diario, el mayor movimiento, tu categoría principal, el balance del período y la tabla de **Balances mensuales**; filtra por **Mes**, **Todo**, **3 días** o **Hoy**, y toca cualquier categoría o mes para ver el detalle.
 
-### 3. Configura a tu gusto en Ajustes
+### 3. Configura seguridad, copias y preferencias en Ajustes
 - **Tema, transparencia y háptica:** elige entre **Sistema** (se adapta automáticamente al modo claro u oscuro de tu celular), **Porcelana** (claro) o **Grafito** (oscuro), ajusta la intensidad del efecto de vidrio (*Sutil*, *Equilibrado* o *Intenso*) y activa o desactiva la respuesta háptica táctil.
+- **Seguridad y privacidad:** activa el bloqueo biométrico o con PIN del teléfono (con tiempo de bloqueo automático), bloquea capturas de pantalla/recientes y oculta montos en las notificaciones.
 - **Suscripciones recurrentes:** crea, edita o pausa cobros mensuales automáticos.
 - **Recordatorios:** elige tus horarios y días activos, activa el modo inteligente (*solo avisar si no has registrado nada hoy*) y usa la respuesta rápida desde la notificación.
+- **Copias de seguridad y hojas de cálculo:** crea o restaura copias completas **`.platitalk`** cifradas con AES-256 (con vista previa y modo *Combinar* o *Reemplazar todo*), o exporta/importa hojas de cálculo en **Excel (`.xlsx`)** con 3 pestañas (*Movimientos*, *Gastos fijos* y *Resumen mensual*) y **CSV**.
 
 ---
 
-## Plantilla CSV para cargar tus registros
+## Plantilla para cargar tus registros desde Excel o Google Sheets
 
-Si ya tienes tus gastos en Excel o Google Sheets, puedes descargar esta plantilla lista para llenar y subirla directamente a la app:
+Si ya tienes tus gastos en Excel o Google Sheets, puedes descargar esta plantilla lista para llenar y subirla directamente a la app en formato **`.xlsx`** o **`.csv`**:
 
 [Descargar plantilla CSV de ejemplo](https://github.com/ivnbcode/Platitalk/raw/main/templates/platitalk-plantilla.csv)
 
@@ -79,5 +82,5 @@ Si ya tienes tus gastos en Excel o Google Sheets, puedes descargar esta plantill
    - **Monto:** valor numérico sin puntos ni símbolos (ejemplo: `15000`).
    - **Moneda:** por ejemplo `COP`.
    - **Ignorado:** déjalo vacío normalmente, o escribe `Sí` si quieres guardarlo sin que sume o reste al balance ni a los gráficos.
-2. Guarda el archivo en formato **CSV (UTF-8)**.
-3. En Platitalk ve a **Ajustes → Importar CSV** y selecciona el archivo desde tu teléfono o desde **Google Drive**. La app evita duplicados automáticamente.
+2. Guarda o descarga el archivo en formato **Excel (`.xlsx`)** o **CSV (UTF-8)**.
+3. En Platitalk ve a **Ajustes → Importar Excel o CSV** y selecciona el archivo desde tu teléfono o desde **Google Drive**. La app detecta el formato y evita duplicados automáticamente.

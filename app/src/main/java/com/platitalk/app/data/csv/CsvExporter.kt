@@ -31,10 +31,10 @@ class CsvExporter @Inject constructor() {
             sb.append(escapeField(tx.date)).append(',')
             sb.append(escapeField(tx.time)).append(',')
             sb.append(escapeField(tx.type.csvLabel)).append(',')
-            sb.append(escapeField(tx.description)).append(',')
-            sb.append(escapeField(tx.category)).append(',')
+            sb.append(escapeTextField(tx.description)).append(',')
+            sb.append(escapeTextField(tx.category)).append(',')
             sb.append(tx.amount).append(',')
-            sb.append(escapeField(tx.currency)).append(',')
+            sb.append(escapeTextField(tx.currency)).append(',')
             sb.append(if (tx.ignored) "Sí" else "")
             sb.append("\r\n")
         }
@@ -48,6 +48,20 @@ class CsvExporter @Inject constructor() {
         }
     }
 
+    /**
+     * Neutralizes spreadsheet formula injection (CWE-1236) for user-controlled text cells
+     * while preserving lossless round-tripping in [CsvImporter].
+     */
+    private fun escapeTextField(value: String): String {
+        val trimmedStart = value.trimStart()
+        val guarded = if (trimmedStart.isNotEmpty() && trimmedStart[0] in FORMULA_TRIGGER_CHARS) {
+            "'$value"
+        } else {
+            value
+        }
+        return escapeField(guarded)
+    }
+
     private fun escapeField(value: String): String {
         val needsQuotes = value.contains(',') || value.contains('"') || value.contains('\n') || value.contains('\r')
         return if (needsQuotes) {
@@ -56,4 +70,6 @@ class CsvExporter @Inject constructor() {
             value
         }
     }
+
+    private val FORMULA_TRIGGER_CHARS = charArrayOf('=', '+', '-', '@', '\t', '\r')
 }

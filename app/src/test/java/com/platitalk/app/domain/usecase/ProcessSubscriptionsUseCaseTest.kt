@@ -22,6 +22,7 @@ class ProcessSubscriptionsUseCaseTest {
         private var nextTxId = 1L
 
         override fun observeAll(): Flow<List<Subscription>> = MutableStateFlow(subs.toList())
+        override suspend fun getAllSnapshot(): List<Subscription> = subs.toList()
         override suspend fun getActiveSubscriptions(): List<Subscription> = subs.filter { it.active }
         override suspend fun getById(id: Long): Subscription? = subs.firstOrNull { it.id == id }
         override suspend fun insert(subscription: Subscription): Long {

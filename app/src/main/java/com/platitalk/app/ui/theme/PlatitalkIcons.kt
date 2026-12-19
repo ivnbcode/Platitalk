@@ -382,6 +382,116 @@ object PlatitalkIcons {
         }
     }
 
+    val Lock: ImageVector by lazy {
+        icon("Lock") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(6.5f, 11f)
+                horizontalLineTo(17.5f)
+                arcTo(2f, 2f, 0f, false, true, 19.5f, 13f)
+                verticalLineTo(18.5f)
+                arcTo(2f, 2f, 0f, false, true, 17.5f, 20.5f)
+                horizontalLineTo(6.5f)
+                arcTo(2f, 2f, 0f, false, true, 4.5f, 18.5f)
+                verticalLineTo(13f)
+                arcTo(2f, 2f, 0f, false, true, 6.5f, 11f)
+                close()
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(8f, 11f)
+                verticalLineTo(7.5f)
+                arcTo(4f, 4f, 0f, false, true, 16f, 7.5f)
+                verticalLineTo(11f)
+            }
+            path(stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 15.5f)
+                lineTo(12f, 16.5f)
+            }
+        }
+    }
+
+    val Shield: ImageVector by lazy {
+        icon("Shield") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 3f)
+                lineTo(19f, 6f)
+                verticalLineTo(11.5f)
+                curveTo(19f, 16f, 16f, 19.2f, 12f, 21f)
+                curveTo(8f, 19.2f, 5f, 16f, 5f, 11.5f)
+                verticalLineTo(6f)
+                close()
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(9.2f, 12.2f)
+                lineTo(11.2f, 14.2f)
+                lineTo(15f, 10.2f)
+            }
+        }
+    }
+
+    val Key: ImageVector by lazy {
+        icon("Key") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(8.5f, 7f)
+                arcTo(4f, 4f, 0f, true, false, 8.5f, 15f)
+                arcTo(4f, 4f, 0f, true, false, 8.5f, 7f)
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12.5f, 11f)
+                horizontalLineTo(20.5f)
+                moveTo(17.5f, 11f)
+                verticalLineTo(14f)
+                moveTo(20.5f, 11f)
+                verticalLineTo(13.5f)
+            }
+        }
+    }
+
+    val Eye: ImageVector by lazy {
+        icon("Eye") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(2.5f, 12f)
+                curveTo(4.8f, 7.5f, 8.1f, 5.5f, 12f, 5.5f)
+                curveTo(15.9f, 5.5f, 19.2f, 7.5f, 21.5f, 12f)
+                curveTo(19.2f, 16.5f, 15.9f, 18.5f, 12f, 18.5f)
+                curveTo(8.1f, 18.5f, 4.8f, 16.5f, 2.5f, 12f)
+                close()
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 9.2f)
+                arcTo(2.8f, 2.8f, 0f, true, false, 12f, 14.8f)
+                arcTo(2.8f, 2.8f, 0f, true, false, 12f, 9.2f)
+            }
+        }
+    }
+
+    val FileSpreadsheet: ImageVector by lazy {
+        icon("FileSpreadsheet") {
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(6f, 3.5f)
+                horizontalLineTo(14f)
+                lineTo(18.5f, 8f)
+                verticalLineTo(19f)
+                arcTo(1.5f, 1.5f, 0f, false, true, 17f, 20.5f)
+                horizontalLineTo(6f)
+                arcTo(1.5f, 1.5f, 0f, false, true, 4.5f, 19f)
+                verticalLineTo(5f)
+                arcTo(1.5f, 1.5f, 0f, false, true, 6f, 3.5f)
+                close()
+            }
+            path(stroke = ink, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(13.5f, 3.5f)
+                verticalLineTo(8.5f)
+                horizontalLineTo(18.5f)
+                moveTo(8f, 12f)
+                horizontalLineTo(15f)
+                moveTo(8f, 15.5f)
+                horizontalLineTo(15f)
+                moveTo(11f, 12f)
+                verticalLineTo(17.5f)
+            }
+        }
+    }
+
     private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
         ImageVector.Builder(
             name = name,

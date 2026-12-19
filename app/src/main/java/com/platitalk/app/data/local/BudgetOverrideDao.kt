@@ -18,6 +18,9 @@ interface BudgetOverrideDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: BudgetOverrideEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<BudgetOverrideEntity>)
+
     @Query("DELETE FROM budget_overrides WHERE category_key = :categoryKey")
     suspend fun deleteByKey(categoryKey: String)
 

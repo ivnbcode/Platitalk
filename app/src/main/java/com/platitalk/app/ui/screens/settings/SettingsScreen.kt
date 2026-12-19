@@ -2,6 +2,8 @@ package com.platitalk.app.ui.screens.settings
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -12,6 +14,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,34 +41,45 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import com.platitalk.app.data.backup.BackupPayload
+import com.platitalk.app.data.backup.RestoreMode
+import com.platitalk.app.data.spreadsheet.XlsxExporter
 import com.platitalk.app.domain.model.AppThemeMode
 import com.platitalk.app.domain.model.BudgetCoachTone
 import com.platitalk.app.domain.model.GlassIntensity
 import com.platitalk.app.domain.model.Subscription
+import com.platitalk.app.security.AutoLockTimeout
+import com.platitalk.app.security.BiometricAuthHelper
+import com.platitalk.app.ui.components.ExportBackupSheet
 import com.platitalk.app.ui.components.GlassHairlineHorizontal
 import com.platitalk.app.ui.components.LiquidGlassCard
+import com.platitalk.app.ui.components.RestoreBackupSheet
 import com.platitalk.app.ui.components.SlidingSegmentedControl
 import com.platitalk.app.ui.components.UpdateStatus
 import com.platitalk.app.ui.components.UpdateUiState
 import com.platitalk.app.ui.theme.Formatters
 import com.platitalk.app.ui.theme.LocalPlatitalkHaptics
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.alpha
 import com.platitalk.app.ui.theme.PlatitalkIcons
 import com.platitalk.app.ui.theme.PlatitalkTheme
 import com.platitalk.app.ui.theme.liquidGlass
 import com.platitalk.app.ui.theme.liquidPressScale
 import com.platitalk.app.ui.theme.tabularNumbers
 import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -89,8 +103,27 @@ fun SettingsScreen(
     onOpenNewSubscription: () -> Unit,
     onEditSubscription: (Subscription) -> Unit,
     onToggleSubscriptionActive: (Subscription, Boolean) -> Unit,
+    onToggleAppLock: (Boolean) -> Unit,
+    onAutoLockTimeoutSelected: (AutoLockTimeout) -> Unit,
+    onToggleScreenSecurity: (Boolean) -> Unit,
+    onToggleHideAmountsInNotifications: (Boolean) -> Unit,
+    onToggleAllowQuickReplyWhenLocked: (Boolean) -> Unit,
+    onSuppressNextLock: () -> Unit,
+    onShowFeedback: (String) -> Unit,
+    onOpenExportBackupSheet: () -> Unit,
+    onDismissExportBackupSheet: () -> Unit,
+    onPrepareBackupExport: (CharArray?, Boolean) -> Unit,
+    onCancelPendingBackupExport: () -> Unit,
+    onCompleteBackupExportUri: (Uri) -> Unit,
+    onInspectBackupUri: (Uri) -> Unit,
+    onUnlockRestoreBackup: (CharArray) -> Unit,
+    onConfirmRestoreBackup: (BackupPayload, RestoreMode, Boolean) -> Unit,
+    onDismissRestoreSheet: () -> Unit,
+    defaultBackupFileName: () -> String,
+    onExportXlsxUri: (Uri) -> Unit,
+    defaultXlsxFileName: () -> String,
     onExportCsvUri: (Uri) -> Unit,
-    onImportCsvUri: (Uri) -> Unit,
+    onImportSpreadsheetUri: (Uri) -> Unit,
     defaultExportFileName: () -> String,
     onClearFeedback: () -> Unit,
     onCheckForUpdate: () -> Unit,
@@ -101,6 +134,7 @@ fun SettingsScreen(
     val colors = PlatitalkTheme.colors
     val haptics = LocalPlatitalkHaptics.current
     val reminderConfig = uiState.preferences.reminderConfig
+    val security = uiState.security
 
     LaunchedEffect(uiState.feedbackMessage) {
         val msg = uiState.feedbackMessage
@@ -110,7 +144,7 @@ fun SettingsScreen(
             } else {
                 haptics.success()
             }
-            delay(3200)
+            delay(3600)
             onClearFeedback()
         }
     }
@@ -121,16 +155,61 @@ fun SettingsScreen(
         onToggleReminders(granted)
     }
 
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) {
+            onCompleteBackupExportUri(uri)
+        } else {
+            onCancelPendingBackupExport()
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onInspectBackupUri(uri)
+    }
+
+    val exportXlsxLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(XlsxExporter.MIME_TYPE_XLSX)
+    ) { uri ->
+        if (uri != null) onExportXlsxUri(uri)
+    }
+
     val exportCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
         if (uri != null) onExportCsvUri(uri)
     }
 
-    val importCsvLauncher = rememberLauncherForActivityResult(
+    val importSpreadsheetLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) onImportCsvUri(uri)
+        if (uri != null) onImportSpreadsheetUri(uri)
+    }
+
+    fun handleAppLockToggle(enable: Boolean) {
+        val activity = context.findFragmentActivity()
+        if (activity == null) {
+            onShowFeedback("No se pudo iniciar la verificación biométrica")
+            return
+        }
+        if (enable && !BiometricAuthHelper.canAuthenticate(context)) {
+            onShowFeedback("Configura primero una huella, rostro o PIN en tu teléfono")
+            return
+        }
+        BiometricAuthHelper.authenticate(
+            activity = activity,
+            title = if (enable) "Activar bloqueo de Platitalk" else "Desactivar bloqueo de Platitalk",
+            subtitle = if (enable) {
+                "Confirma tu identidad para proteger tus finanzas"
+            } else {
+                "Confirma tu identidad para quitar el bloqueo"
+            },
+            onSuccess = { onToggleAppLock(enable) },
+            onError = { err -> onShowFeedback(err) }
+        )
     }
 
     fun handleRemindersToggle(enable: Boolean) {
@@ -146,6 +225,7 @@ fun SettingsScreen(
             if (granted) {
                 onToggleReminders(true)
             } else {
+                onSuppressNextLock()
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         } else {
@@ -661,104 +741,198 @@ fun SettingsScreen(
             }
         }
 
-        // 4. CSV Export / Import via SAF (Local & Google Drive)
-        item(key = "section_csv") {
+        // 4. Security & Privacy
+        item(key = "section_security") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionLabel("Respaldo CSV · Local y Google Drive")
+                SectionLabel("Seguridad y privacidad")
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    SettingsSwitchRow(
+                        title = "Bloqueo con huella o PIN",
+                        subtitle = "Usa la biometría o clave de tu teléfono para abrir Platitalk",
+                        checked = security.appLockEnabled,
+                        onCheckedChange = { handleAppLockToggle(it) }
+                    )
+
+                    AnimatedVisibility(visible = security.appLockEnabled) {
+                        Column {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            GlassHairlineHorizontal()
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Text(
+                                text = "Bloqueo automático al salir",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.inkSecondary
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            SlidingSegmentedControl(
+                                options = AutoLockTimeout.entries,
+                                selected = security.autoLockTimeout,
+                                labelProvider = { it.label },
+                                onSelect = onAutoLockTimeoutSelected,
+                                embedded = true
+                            )
+
+                            Spacer(modifier = Modifier.height(14.dp))
+                            SettingsSwitchRow(
+                                title = "Permitir respuesta rápida con bloqueo",
+                                subtitle = "Registra gastos desde la notificación sin desbloquear la app",
+                                checked = security.allowQuickReplyWhenLocked,
+                                onCheckedChange = onToggleAllowQuickReplyWhenLocked
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    GlassHairlineHorizontal()
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    SettingsSwitchRow(
+                        title = "Bloquear capturas y recientes",
+                        subtitle = "Impide capturas de pantalla y oculta tus saldos en apps recientes",
+                        checked = security.screenSecurityEnabled,
+                        onCheckedChange = onToggleScreenSecurity
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    GlassHairlineHorizontal()
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    SettingsSwitchRow(
+                        title = "Ocultar montos en notificaciones",
+                        subtitle = "Muestra avisos genéricos sin valores ni descripciones",
+                        checked = security.hideAmountsInNotifications,
+                        onCheckedChange = onToggleHideAmountsInNotifications
+                    )
+                }
+            }
+        }
+
+        // 5. Complete Encrypted Backups (.platitalk) & Native Excel (.xlsx) / CSV
+        item(key = "section_backup_and_spreadsheets") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionLabel("Copias de seguridad y hojas de cálculo")
                 LiquidGlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(vertical = 4.dp)
                 ) {
+                    // Last backup status indicator
+                    val lastBackupLabel = formatLastBackupStatus(
+                        timestampMs = uiState.backupStatus.lastBackupAtEpochMs,
+                        encrypted = uiState.backupStatus.lastBackupEncrypted
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { exportCsvLauncher.launch(defaultExportFileName()) }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = PlatitalkIcons.Upload,
-                                contentDescription = null,
-                                tint = colors.inkPrimary,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = "Exportar CSV (UTF-8)",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.inkPrimary
-                                )
-                                Text(
-                                    text = "Guarda en tu teléfono o en Google Drive",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.inkSecondary
-                                )
-                            }
-                        }
                         Icon(
-                            imageVector = PlatitalkIcons.ChevronRight,
+                            imageVector = PlatitalkIcons.Shield,
                             contentDescription = null,
-                            tint = colors.inkSecondary,
-                            modifier = Modifier.size(18.dp)
+                            tint = if (uiState.backupStatus.lastBackupAtEpochMs != null) {
+                                colors.income
+                            } else {
+                                colors.inkSecondary
+                            },
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = lastBackupLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.inkSecondary
                         )
                     }
 
                     GlassHairlineHorizontal(modifier = Modifier.padding(horizontal = 16.dp))
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                importCsvLauncher.launch(
-                                    arrayOf(
-                                        "text/csv",
-                                        "text/comma-separated-values",
-                                        "text/plain",
-                                        "application/octet-stream"
-                                    )
-                                )
-                            }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = PlatitalkIcons.Download,
-                                contentDescription = null,
-                                tint = colors.inkPrimary,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Column {
-                                Text(
-                                    text = "Importar CSV",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.inkPrimary
-                                )
-                                Text(
-                                    text = "Omite duplicados automáticamente y preserva emojis",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.inkSecondary
-                                )
-                            }
+                    SettingsActionRow(
+                        icon = PlatitalkIcons.Lock,
+                        title = "Crear copia completa (.platitalk)",
+                        subtitle = "Respalda todo: movimientos, gastos fijos, presupuesto y ajustes (AES-256)",
+                        enabled = !uiState.isBackupBusy,
+                        onClick = {
+                            haptics.navClick()
+                            onOpenExportBackupSheet()
                         }
-                        Icon(
-                            imageVector = PlatitalkIcons.ChevronRight,
-                            contentDescription = null,
-                            tint = colors.inkSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    )
+
+                    GlassHairlineHorizontal(modifier = Modifier.padding(horizontal = 16.dp))
+
+                    SettingsActionRow(
+                        icon = PlatitalkIcons.Key,
+                        title = "Restaurar copia completa (.platitalk)",
+                        subtitle = "Vista previa antes de combinar o reemplazar tus datos",
+                        enabled = !uiState.isBackupBusy,
+                        onClick = {
+                            haptics.navClick()
+                            onSuppressNextLock()
+                            importBackupLauncher.launch(
+                                arrayOf(
+                                    "application/octet-stream",
+                                    "*/*"
+                                )
+                            )
+                        }
+                    )
+
+                    GlassHairlineHorizontal(modifier = Modifier.padding(horizontal = 16.dp))
+
+                    Text(
+                        text = "Excel y Google Sheets (Local o Google Drive)",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                        color = colors.inkSecondary,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+                    )
+
+                    SettingsActionRow(
+                        icon = PlatitalkIcons.FileSpreadsheet,
+                        title = "Exportar a Excel (.xlsx)",
+                        subtitle = "3 hojas: Movimientos, Gastos fijos y Resumen mensual",
+                        onClick = {
+                            haptics.navClick()
+                            onSuppressNextLock()
+                            exportXlsxLauncher.launch(defaultXlsxFileName())
+                        }
+                    )
+
+                    GlassHairlineHorizontal(modifier = Modifier.padding(horizontal = 16.dp))
+
+                    SettingsActionRow(
+                        icon = PlatitalkIcons.Download,
+                        title = "Importar Excel o CSV (.xlsx / .csv)",
+                        subtitle = "Detecta el formato automáticamente, omite duplicados y preserva emojis",
+                        onClick = {
+                            haptics.navClick()
+                            onSuppressNextLock()
+                            importSpreadsheetLauncher.launch(
+                                arrayOf(
+                                    XlsxExporter.MIME_TYPE_XLSX,
+                                    "text/csv",
+                                    "text/comma-separated-values",
+                                    "text/plain",
+                                    "application/octet-stream"
+                                )
+                            )
+                        }
+                    )
+
+                    GlassHairlineHorizontal(modifier = Modifier.padding(horizontal = 16.dp))
+
+                    SettingsActionRow(
+                        icon = PlatitalkIcons.Upload,
+                        title = "Exportar CSV (UTF-8)",
+                        subtitle = "Solo movimientos · Formato ligero de texto plano",
+                        onClick = {
+                            haptics.navClick()
+                            onSuppressNextLock()
+                            exportCsvLauncher.launch(defaultExportFileName())
+                        }
+                    )
                 }
             }
         }
@@ -898,6 +1072,95 @@ fun SettingsScreen(
             }
         }
     }
+
+    if (uiState.showExportBackupSheet && uiState.exportBackupSummary != null) {
+        ExportBackupSheet(
+            summary = uiState.exportBackupSummary,
+            isBusy = uiState.isBackupBusy,
+            onDismiss = onDismissExportBackupSheet,
+            onConfirmExport = { password, includePreferences ->
+                onPrepareBackupExport(password, includePreferences)
+                onSuppressNextLock()
+                exportBackupLauncher.launch(defaultBackupFileName())
+            }
+        )
+    }
+
+    uiState.restoreSheetState?.let { restoreState ->
+        RestoreBackupSheet(
+            state = restoreState,
+            onDismiss = onDismissRestoreSheet,
+            onUnlockWithPassword = onUnlockRestoreBackup,
+            onConfirmRestore = onConfirmRestoreBackup
+        )
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val colors = PlatitalkTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.inkPrimary,
+                modifier = Modifier.size(19.dp)
+            )
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.inkPrimary
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkSecondary
+                )
+            }
+        }
+        Icon(
+            imageVector = PlatitalkIcons.ChevronRight,
+            contentDescription = null,
+            tint = colors.inkSecondary,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+private fun formatLastBackupStatus(timestampMs: Long?, encrypted: Boolean): String {
+    if (timestampMs == null) return "Aún no has creado una copia de seguridad completa"
+    val formatted = runCatching {
+        val zdt = Instant.ofEpochMilli(timestampMs).atZone(ZoneId.systemDefault())
+        DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", Locale("es", "CO")).format(zdt)
+    }.getOrDefault("reciente")
+    val tag = if (encrypted) "Cifrada AES-256" else "Sin contraseña"
+    return "Última copia: $formatted · $tag"
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }
 
 @Composable

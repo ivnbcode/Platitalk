@@ -6,11 +6,12 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.Display
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -32,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,7 +53,12 @@ import com.platitalk.app.domain.model.Subscription
 import com.platitalk.app.domain.model.Transaction
 import com.platitalk.app.domain.model.UserPreferences
 import com.platitalk.app.notifications.NotificationHelper
+import com.platitalk.app.security.AppLockManager
+import com.platitalk.app.security.BiometricAuthHelper
+import com.platitalk.app.security.SecurityPreferences
+import com.platitalk.app.security.SecuritySettings
 import com.platitalk.app.ui.components.AdjustBalanceSheet
+import com.platitalk.app.ui.components.AppLockOverlay
 import com.platitalk.app.ui.components.BudgetUnlockCelebrationSheet
 import com.platitalk.app.ui.components.EditTransactionSheet
 import com.platitalk.app.ui.components.FloatingPillDock
@@ -88,13 +95,17 @@ import dev.chrisbanes.haze.hazeSource
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     @Inject lateinit var preferencesDataStore: PreferencesDataStore
+    @Inject lateinit var securityPreferences: SecurityPreferences
+    @Inject lateinit var appLockManager: AppLockManager
 
     private val openVoiceSignal = mutableStateOf(false)
     private val openUpdateSignal = mutableStateOf(false)
     private val openBudgetSignal = mutableStateOf(false)
+    private val lockPromptNonce = mutableIntStateOf(0)
+    private var latestSecuritySettings: SecuritySettings? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -106,7 +117,22 @@ class MainActivity : ComponentActivity() {
             val prefs by preferencesDataStore.userPreferences.collectAsStateWithLifecycle(
                 initialValue = UserPreferences()
             )
+            val security by securityPreferences.settings.collectAsStateWithLifecycle(
+                initialValue = null
+            )
+            val isLocked by appLockManager.isLocked.collectAsStateWithLifecycle()
+            var lockSynced by remember { mutableStateOf(false) }
+            var lockError by remember { mutableStateOf<String?>(null) }
+
             val isDark = resolveIsDarkTheme(prefs.themeMode)
+
+            LaunchedEffect(security) {
+                val sec = security ?: return@LaunchedEffect
+                latestSecuritySettings = sec
+                appLockManager.syncInitialState(sec.appLockEnabled)
+                applyScreenSecurity(sec.screenSecurityEnabled)
+                lockSynced = true
+            }
 
             LaunchedEffect(isDark) {
                 enableEdgeToEdge(
@@ -131,16 +157,63 @@ class MainActivity : ComponentActivity() {
                 reduceTransparency = prefs.reduceTransparency
             ) {
                 CompositionLocalProvider(LocalPlatitalkHaptics provides haptics) {
-                    PlatitalkRoot(
-                        openVoiceFromIntent = openVoiceSignal.value,
-                        onConsumeOpenVoiceIntent = { openVoiceSignal.value = false },
-                        openUpdateFromIntent = openUpdateSignal.value,
-                        onConsumeOpenUpdateIntent = { openUpdateSignal.value = false },
-                        openBudgetFromIntent = openBudgetSignal.value,
-                        onConsumeOpenBudgetIntent = { openBudgetSignal.value = false }
-                    )
+                    val loadedSecurity = security
+                    when {
+                        loadedSecurity == null || !lockSynced -> {
+                            // Keep sensitive financial UI unmounted until security preferences & lock state load
+                            LiquidGlassBackdrop(modifier = Modifier.fillMaxSize())
+                        }
+                        loadedSecurity.appLockEnabled && isLocked -> {
+                            AppLockOverlay(
+                                errorMessage = lockError,
+                                autoPromptKey = lockPromptNonce.intValue,
+                                onUnlockClick = {
+                                    lockError = null
+                                    BiometricAuthHelper.authenticate(
+                                        activity = this@MainActivity,
+                                        title = "Desbloquear Platitalk",
+                                        subtitle = "Verifica tu identidad para continuar",
+                                        onSuccess = {
+                                            lockError = null
+                                            appLockManager.markUnlocked()
+                                        },
+                                        onError = { err ->
+                                            lockError = err
+                                        }
+                                    )
+                                }
+                            )
+                        }
+                        else -> {
+                            PlatitalkRoot(
+                                openVoiceFromIntent = openVoiceSignal.value,
+                                onConsumeOpenVoiceIntent = { openVoiceSignal.value = false },
+                                openUpdateFromIntent = openUpdateSignal.value,
+                                onConsumeOpenUpdateIntent = { openUpdateSignal.value = false },
+                                openBudgetFromIntent = openBudgetSignal.value,
+                                onConsumeOpenBudgetIntent = { openBudgetSignal.value = false }
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        latestSecuritySettings?.let { sec ->
+            appLockManager.onActivityStarted(sec.appLockEnabled, sec.autoLockTimeout)
+            if (sec.appLockEnabled && appLockManager.isLocked.value) {
+                lockPromptNonce.intValue += 1
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        latestSecuritySettings?.let { sec ->
+            appLockManager.onActivityStopped(sec.appLockEnabled, isChangingConfigurations)
         }
     }
 
@@ -163,6 +236,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleLaunchIntent(intent)
+    }
+
+    private fun applyScreenSecurity(enabled: Boolean) {
+        if (enabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     /**
@@ -258,6 +339,8 @@ private fun PlatitalkRoot(
         editingTransaction != null ||
         showNewSubscriptionSheet ||
         editingSubscription != null ||
+        settingsState.showExportBackupSheet ||
+        settingsState.restoreSheetState != null ||
         (updateState.showSheet && updateState.activeUpdateInfo != null)
 
     val colors = PlatitalkTheme.colors
@@ -404,8 +487,27 @@ private fun PlatitalkRoot(
                                 onOpenNewSubscription = { showNewSubscriptionSheet = true },
                                 onEditSubscription = { editingSubscription = it },
                                 onToggleSubscriptionActive = settingsViewModel::toggleSubscriptionActive,
+                                onToggleAppLock = settingsViewModel::setAppLockEnabled,
+                                onAutoLockTimeoutSelected = settingsViewModel::setAutoLockTimeout,
+                                onToggleScreenSecurity = settingsViewModel::setScreenSecurityEnabled,
+                                onToggleHideAmountsInNotifications = settingsViewModel::setHideAmountsInNotifications,
+                                onToggleAllowQuickReplyWhenLocked = settingsViewModel::setAllowQuickReplyWhenLocked,
+                                onSuppressNextLock = settingsViewModel::suppressNextBackgroundLock,
+                                onShowFeedback = settingsViewModel::showFeedback,
+                                onOpenExportBackupSheet = settingsViewModel::openExportBackupSheet,
+                                onDismissExportBackupSheet = settingsViewModel::dismissExportBackupSheet,
+                                onPrepareBackupExport = settingsViewModel::prepareBackupExport,
+                                onCancelPendingBackupExport = settingsViewModel::cancelPendingBackupExport,
+                                onCompleteBackupExportUri = settingsViewModel::completeBackupExportToUri,
+                                onInspectBackupUri = settingsViewModel::inspectBackupFromUri,
+                                onUnlockRestoreBackup = settingsViewModel::unlockRestoreBackup,
+                                onConfirmRestoreBackup = settingsViewModel::confirmRestoreBackup,
+                                onDismissRestoreSheet = settingsViewModel::dismissRestoreSheet,
+                                defaultBackupFileName = settingsViewModel::defaultBackupFileName,
+                                onExportXlsxUri = settingsViewModel::exportXlsxToUri,
+                                defaultXlsxFileName = settingsViewModel::defaultXlsxFileName,
                                 onExportCsvUri = settingsViewModel::exportCsvToUri,
-                                onImportCsvUri = settingsViewModel::importCsvFromUri,
+                                onImportSpreadsheetUri = settingsViewModel::importSpreadsheetFromUri,
                                 defaultExportFileName = settingsViewModel::defaultExportFileName,
                                 onClearFeedback = settingsViewModel::clearFeedback,
                                 onCheckForUpdate = updateViewModel::checkManually,
@@ -589,8 +691,14 @@ private fun PlatitalkRoot(
             UpdateBottomSheet(
                 updateState = updateState,
                 onDismiss = updateViewModel::dismissSheet,
-                onStartDownload = { updateViewModel.startDownload(context) },
-                onInstallNow = { updateViewModel.installReadyApk(context) }
+                onStartDownload = {
+                    settingsViewModel.suppressNextBackgroundLock()
+                    updateViewModel.startDownload(context)
+                },
+                onInstallNow = {
+                    settingsViewModel.suppressNextBackgroundLock()
+                    updateViewModel.installReadyApk(context)
+                }
             )
         }
     }

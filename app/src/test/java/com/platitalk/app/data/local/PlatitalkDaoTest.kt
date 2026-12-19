@@ -63,6 +63,10 @@ class PlatitalkDaoAndRepositoryTest {
         override suspend fun deleteById(id: Long) {
             state.value = state.value.filterNot { it.id == id }
         }
+
+        override suspend fun deleteAll() {
+            state.value = emptyList()
+        }
     }
 
     @Test

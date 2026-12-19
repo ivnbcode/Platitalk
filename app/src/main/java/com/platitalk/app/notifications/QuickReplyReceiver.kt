@@ -10,6 +10,7 @@ import com.platitalk.app.domain.nlp.SpanishNlpParser
 import com.platitalk.app.domain.repository.SubscriptionRepository
 import com.platitalk.app.domain.repository.TransactionRepository
 import com.platitalk.app.domain.usecase.EvaluateBudgetEventsUseCase
+import com.platitalk.app.security.SecurityPreferences
 import com.platitalk.app.ui.theme.Formatters
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +29,7 @@ class QuickReplyReceiver : BroadcastReceiver() {
     @Inject lateinit var subscriptionRepository: SubscriptionRepository
     @Inject lateinit var notificationHelper: NotificationHelper
     @Inject lateinit var evaluateBudgetEventsUseCase: EvaluateBudgetEventsUseCase
+    @Inject lateinit var securityPreferences: SecurityPreferences
 
     companion object {
         const val ACTION_QUICK_REPLY = "com.platitalk.app.ACTION_QUICK_REPLY"
@@ -47,6 +49,16 @@ class QuickReplyReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
+                val security = securityPreferences.getSnapshot()
+                if (security.appLockEnabled && !security.allowQuickReplyWhenLocked) {
+                    notificationHelper.showQuickReplyConfirmation(
+                        title = "Platitalk está bloqueada",
+                        message = "Abre la app y verifica tu identidad para registrar movimientos.",
+                        hideAmounts = false
+                    )
+                    return@launch
+                }
+
                 val history = transactionRepository.getAllSnapshot()
                 val categories = history.map { it.category }.distinct()
                 val drafts = SpanishNlpParser.parse(
@@ -58,7 +70,8 @@ class QuickReplyReceiver : BroadcastReceiver() {
                 if (drafts.isEmpty()) {
                     notificationHelper.showQuickReplyConfirmation(
                         title = "No se detectó un monto",
-                        message = "Intenta escribir ej: «café 4000 y bus 3500»."
+                        message = "Intenta escribir ej: «café 4000 y bus 3500».",
+                        hideAmounts = false
                     )
                     return@launch
                 }
@@ -94,7 +107,8 @@ class QuickReplyReceiver : BroadcastReceiver() {
 
                 notificationHelper.showQuickReplyConfirmation(
                     title = if (drafts.size == 1) "Movimiento registrado" else "${drafts.size} movimientos registrados",
-                    message = summaryParts.joinToString(" · ")
+                    message = summaryParts.joinToString(" · "),
+                    hideAmounts = security.hideAmountsInNotifications
                 )
 
                 runCatching {

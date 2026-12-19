@@ -2,5 +2,5 @@
   "versionCode": 14,
   "versionName": "1.6.4",
   "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.6.4.apk",
-  "changelog": "Botón del micrófono en Liquid Glass tintado con contraste invertido: vidrio ahumado oscuro con refracción en vivo en modo claro (Porcelana) y vidrio cristalino claro en modo oscuro (Grafito)."
+  "changelog": "Seguridad, copias de seguridad cifradas y Excel nativo: bloqueo biométrico/PIN en Liquid Glass, protección de capturas (FLAG_SECURE), privacidad en notificaciones, copias completas .platitalk con cifrado AES-256-GCM y exportación/importación directa en Excel (.xlsx) y CSV."
 }

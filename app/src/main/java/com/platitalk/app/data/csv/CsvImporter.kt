@@ -3,9 +3,10 @@ package com.platitalk.app.data.csv
 import com.platitalk.app.domain.model.Transaction
 import com.platitalk.app.domain.model.TransactionType
 import com.platitalk.app.domain.repository.TransactionRepository
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,16 +20,26 @@ data class CsvImportResult(
 class CsvImporter @Inject constructor(
     private val transactionRepository: TransactionRepository
 ) {
+    companion object {
+        const val MAX_CSV_BYTES = 15 * 1024 * 1024 // 15 MB defensive ceiling
+        private const val MAX_DESCRIPTION_LENGTH = 200
+        private const val MAX_CATEGORY_LENGTH = 60
+        private const val MAX_CURRENCY_LENGTH = 10
+        private val DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+        private val TIME_REGEX = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+        private val FORMULA_TRIGGER_CHARS = charArrayOf('=', '+', '-', '@', '\t', '\r')
+    }
+
     suspend fun importFromStream(inputStream: InputStream): CsvImportResult {
-        val text = InputStreamReader(inputStream, StandardCharsets.UTF_8).use { it.readText() }
-        return importFromString(text)
+        val bytes = readBoundedBytes(inputStream, MAX_CSV_BYTES)
+        return importFromString(String(bytes, StandardCharsets.UTF_8))
     }
 
     suspend fun importFromString(csvContent: String): CsvImportResult {
         val parsed = parseRows(csvContent)
         var imported = 0
         var duplicates = 0
-        var invalid = parsed.invalidCount
+        val invalid = parsed.invalidCount
 
         val seenInBatch = mutableSetOf<String>()
         val toInsert = mutableListOf<Transaction>()
@@ -82,17 +93,23 @@ class CsvImporter @Inject constructor(
             }
 
             val date = cols[0].trim()
-            val time = cols[1].trim().ifBlank { "00:00" }
+            val rawTime = cols[1].trim()
+            val time = if (TIME_REGEX.matches(rawTime)) rawTime else "00:00"
             val type = TransactionType.fromCsv(cols[2])
-            val description = cols[3].trim()
-            val category = cols[4].trim().ifBlank { "General" }
+            val description = unescapeFormulaGuard(cols[3].trim()).take(MAX_DESCRIPTION_LENGTH)
+            val category = unescapeFormulaGuard(cols[4].trim())
+                .ifBlank { "General" }
+                .take(MAX_CATEGORY_LENGTH)
             val amountRaw = cols[5].trim().replace(".", "").replace(",", "").replace("$", "").trim()
             val amount = amountRaw.toLongOrNull()
-            val currency = cols.getOrNull(6)?.trim()?.ifBlank { "COP" } ?: "COP"
+            val currency = unescapeFormulaGuard(cols.getOrNull(6)?.trim().orEmpty())
+                .ifBlank { "COP" }
+                .take(MAX_CURRENCY_LENGTH)
             val ignoredRaw = cols.getOrNull(7)?.trim()?.lowercase() ?: ""
             val ignored = ignoredRaw in setOf("sí", "si", "true", "1", "yes")
 
-            if (!date.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$")) || amount == null || amount <= 0 || description.isBlank()) {
+            val validDate = DATE_REGEX.matches(date) && runCatching { LocalDate.parse(date) }.isSuccess
+            if (!validDate || amount == null || amount <= 0 || description.isBlank()) {
                 invalidCount++
                 continue
             }
@@ -110,6 +127,32 @@ class CsvImporter @Inject constructor(
         }
 
         return ParsedCsv(transactions, invalidCount)
+    }
+
+    private fun readBoundedBytes(inputStream: InputStream, maxBytes: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        var total = 0
+        while (true) {
+            val read = inputStream.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > maxBytes) {
+                throw IllegalArgumentException("El archivo CSV supera el tamaño máximo permitido (15 MB)")
+            }
+            output.write(buffer, 0, read)
+        }
+        return output.toByteArray()
+    }
+
+    private fun unescapeFormulaGuard(value: String): String {
+        if (value.length >= 2 && value[0] == '\'') {
+            val next = value.substring(1).trimStart()
+            if (next.isNotEmpty() && next[0] in FORMULA_TRIGGER_CHARS) {
+                return value.substring(1)
+            }
+        }
+        return value
     }
 
     private fun parseRfc4180Rows(content: String): List<List<String>> {

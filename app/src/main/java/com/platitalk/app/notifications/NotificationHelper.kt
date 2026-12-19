@@ -175,7 +175,11 @@ class NotificationHelper @Inject constructor(
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_REMINDER, builder.build())
     }
 
-    fun showQuickReplyConfirmation(title: String, message: String) {
+    fun showQuickReplyConfirmation(
+        title: String,
+        message: String,
+        hideAmounts: Boolean = false
+    ) {
         if (!canPostNotifications()) return
         ensureChannels()
 
@@ -189,11 +193,26 @@ class NotificationHelper @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val publicVersion = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Platitalk")
+            .setContentText("Actividad registrada")
+            .setAutoCancel(true)
+            .build()
+
+        val displayMessage = if (hideAmounts) {
+            "Abre Platitalk para ver el detalle del registro."
+        } else {
+            message
+        }
+
         val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentText(displayMessage)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(displayMessage))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentPendingIntent)
@@ -202,15 +221,32 @@ class NotificationHelper @Inject constructor(
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_REMINDER, notification)
     }
 
-    fun showSubscriptionRegisteredNotification(description: String, amount: Long) {
+    fun showSubscriptionRegisteredNotification(
+        description: String,
+        amount: Long,
+        hideAmounts: Boolean = false
+    ) {
         if (!canPostNotifications()) return
         ensureChannels()
 
-        val text = "Suscripción registrada: $description (${Formatters.formatSignedExpense(amount)})"
+        val publicVersion = NotificationCompat.Builder(context, CHANNEL_SUBSCRIPTIONS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Platitalk")
+            .setContentText("Se registró un gasto fijo mensual")
+            .setAutoCancel(true)
+            .build()
+
+        val text = if (hideAmounts) {
+            "Gasto fijo registrado automáticamente. Abre Platitalk para ver el detalle."
+        } else {
+            "Suscripción registrada: $description (${Formatters.formatSignedExpense(amount)})"
+        }
         val notification = NotificationCompat.Builder(context, CHANNEL_SUBSCRIPTIONS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Platitalk · Suscripción mensual")
             .setContentText(text)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
             .setAutoCancel(true)
             .build()
 

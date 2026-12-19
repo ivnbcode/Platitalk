@@ -24,6 +24,9 @@ class SubscriptionRepositoryImpl @Inject constructor(
     override fun observeAll(): Flow<List<Subscription>> =
         subscriptionDao.observeAll().map { entities -> entities.map { it.toDomain() } }
 
+    override suspend fun getAllSnapshot(): List<Subscription> =
+        subscriptionDao.getAllSnapshot().map { it.toDomain() }
+
     override suspend fun getActiveSubscriptions(): List<Subscription> =
         subscriptionDao.getActiveSubscriptions().map { it.toDomain() }
 
