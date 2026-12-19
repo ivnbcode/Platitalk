@@ -17,30 +17,30 @@ enum class GlassIntensity(
     val specularStrength: Float
 ) {
     /**
-     * Ultraclear optical profile: minimal frost so background lines refract crisply at the rim.
+     * Ultraclear optical profile: minimal frost sigma (~3px CSS equiv.) so rim refraction stays razor-sharp.
      */
     SUTIL(
         label = "Sutil",
-        blurDp = 4f,
-        overlayBlurDp = 12f,
-        refractionStrength = 0.78f,
+        blurDp = 1.5f,
+        overlayBlurDp = 8f,
+        refractionStrength = 0.80f,
         dispersionStrength = 0.20f,
-        lightAlpha = 0.11f,
-        darkAlpha = 0.13f,
-        specularStrength = 0.94f
+        lightAlpha = 0.10f,
+        darkAlpha = 0.12f,
+        specularStrength = 0.95f
     ),
 
     /**
-     * Balanced iOS 27 reference profile (frost=6, overlay=16, refraction=0.70, dispersion<=0.20).
+     * Balanced iOS 27 reference profile (Android sigma 3dp ~= CSS/Figma frost 6, overlay 12dp, refraction 0.72).
      */
     EQUILIBRADO(
         label = "Equilibrado",
-        blurDp = 6f,
-        overlayBlurDp = 16f,
-        refractionStrength = 0.70f,
+        blurDp = 3f,
+        overlayBlurDp = 12f,
+        refractionStrength = 0.72f,
         dispersionStrength = 0.16f,
-        lightAlpha = 0.18f,
-        darkAlpha = 0.20f,
+        lightAlpha = 0.16f,
+        darkAlpha = 0.18f,
         specularStrength = 1.0f
     ),
 
@@ -49,12 +49,12 @@ enum class GlassIntensity(
      */
     INTENSO(
         label = "Intenso",
-        blurDp = 11f,
-        overlayBlurDp = 22f,
-        refractionStrength = 0.52f,
+        blurDp = 6.5f,
+        overlayBlurDp = 18f,
+        refractionStrength = 0.54f,
         dispersionStrength = 0.08f,
-        lightAlpha = 0.34f,
-        darkAlpha = 0.36f,
+        lightAlpha = 0.32f,
+        darkAlpha = 0.34f,
         specularStrength = 1.0f
     )
 }

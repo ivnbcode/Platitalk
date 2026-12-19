@@ -569,7 +569,7 @@ fun Modifier.liquidGlass(
 
                 onDrawWithContent {
                     val src = layerSource
-                    if (src != null && src.layer.size.width > 0 && src.layer.size.height > 0) {
+                    if (src.layer.size.width > 0 && src.layer.size.height > 0) {
                         val relOffset = positionInRoot - src.originInRoot
                         capturedBackdrop.record {
                             translate(left = -relOffset.x, top = -relOffset.y) {

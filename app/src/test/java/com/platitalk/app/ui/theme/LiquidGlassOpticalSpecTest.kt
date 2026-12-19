@@ -12,9 +12,9 @@ class LiquidGlassOpticalSpecTest {
     @Test
     fun glassIntensityMatchesIos27OpticalDefaultsAndBounds() {
         val balanced = GlassIntensity.EQUILIBRADO
-        assertEquals(6f, balanced.blurDp, 0.01f)
-        assertEquals(16f, balanced.overlayBlurDp, 0.01f)
-        assertEquals(0.70f, balanced.refractionStrength, 0.01f)
+        assertEquals(3f, balanced.blurDp, 0.01f)
+        assertEquals(12f, balanced.overlayBlurDp, 0.01f)
+        assertEquals(0.72f, balanced.refractionStrength, 0.01f)
 
         GlassIntensity.entries.forEach { intensity ->
             assertTrue(
