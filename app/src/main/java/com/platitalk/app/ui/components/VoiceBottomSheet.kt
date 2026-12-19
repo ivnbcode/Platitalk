@@ -110,8 +110,13 @@ fun VoiceBottomSheet(
     // Held in a ref so we always create SpeechRecognizer AFTER RECORD_AUDIO permission is granted
     // and recreate it cleanly if the underlying service errors or disconnects.
     val recognizerRef = remember { arrayOfNulls<SpeechRecognizer>(1) }
+    val sessionTokenRef = remember { intArrayOf(0) }
+    val isDisposedRef = remember { booleanArrayOf(false) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     fun destroyRecognizer() {
+        sessionTokenRef[0]++
+        mainHandler.removeCallbacksAndMessages(null)
         runCatching {
             recognizerRef[0]?.cancel()
             recognizerRef[0]?.destroy()
@@ -193,14 +198,13 @@ fun VoiceBottomSheet(
         }
     }
 
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
-
     fun createAndStartInlineRecognizer(
         attempt: Int,
         languageTag: String,
         preferOffline: Boolean,
         preferOnDeviceEngine: Boolean = false
     ) {
+        if (isDisposedRef[0]) return
         destroyRecognizer()
 
         val recognizer = createBestSpeechRecognizer(context, preferOnDeviceEngine = preferOnDeviceEngine)
@@ -210,22 +214,23 @@ fun VoiceBottomSheet(
             return
         }
 
+        val mySession = ++sessionTokenRef[0]
         recognizerRef[0] = recognizer
         retryAttempt = attempt
 
         recognizer.setRecognitionListener(object : RecognitionListener {
+            private fun isStale(): Boolean = isDisposedRef[0] || sessionTokenRef[0] != mySession
+
             override fun onReadyForSpeech(params: Bundle?) {
+                if (isStale()) return
                 isListening = true
                 isSpeechReady = true
                 haptics.voiceStart()
-                statusMessage = if (preferOffline) {
-                    "Escuchando… habla ahora"
-                } else {
-                    "Escuchando… habla ahora"
-                }
+                statusMessage = "Escuchando… habla ahora"
             }
 
             override fun onBeginningOfSpeech() {
+                if (isStale()) return
                 isListening = true
                 isSpeechReady = true
                 haptics.voicePulse()
@@ -233,12 +238,14 @@ fun VoiceBottomSheet(
             }
 
             override fun onRmsChanged(rmsdB: Float) {
+                if (isStale()) return
                 rmsLevel = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
             }
 
             override fun onBufferReceived(buffer: ByteArray?) {}
 
             override fun onEndOfSpeech() {
+                if (isStale()) return
                 isListening = false
                 isSpeechReady = false
                 rmsLevel = 0f
@@ -246,43 +253,62 @@ fun VoiceBottomSheet(
             }
 
             override fun onError(error: Int) {
+                if (isStale()) return
                 isListening = false
                 isSpeechReady = false
                 rmsLevel = 0f
 
-                // Recoverable offline/locale/client errors -> safely retry on Main Handler (never destroy synchronously inside callback)
+                val isServerDisconnected = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED
+                val isTooManyRequests = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS
+
+                // Recoverable offline/locale/client/service-disconnect errors -> safely rebind on Main Handler
                 val isRecoverable = error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ||
                     error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
                     error == SpeechRecognizer.ERROR_NETWORK ||
                     error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ||
                     error == SpeechRecognizer.ERROR_CLIENT ||
                     error == SpeechRecognizer.ERROR_SERVER ||
-                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                    isServerDisconnected ||
+                    isTooManyRequests
 
                 if (isRecoverable && attempt < MAX_INLINE_RETRIES) {
+                    val retryDelayMs = if (isServerDisconnected || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                        340L
+                    } else {
+                        180L
+                    }
                     when (attempt) {
                         0 -> {
-                            statusMessage = "Reintentando reconocimiento en español…"
+                            statusMessage = if (isServerDisconnected) {
+                                "Reconectando servicio de voz…"
+                            } else {
+                                "Reintentando reconocimiento en español…"
+                            }
                             mainHandler.postDelayed({
+                                if (isStale()) return@postDelayed
                                 createAndStartInlineRecognizer(
                                     attempt = 1,
-                                    languageTag = "es-ES",
+                                    languageTag = if (isServerDisconnected) preferredSpanishTag() else "es-ES",
                                     preferOffline = true,
                                     preferOnDeviceEngine = true
                                 )
-                            }, 160L)
+                            }, retryDelayMs)
                             return
                         }
                         1 -> {
                             statusMessage = "Ajustando motor de voz…"
                             mainHandler.postDelayed({
+                                if (isStale()) return@postDelayed
                                 createAndStartInlineRecognizer(
                                     attempt = 2,
                                     languageTag = preferredSpanishTag(),
                                     preferOffline = false,
                                     preferOnDeviceEngine = false
                                 )
-                            }, 160L)
+                            }, retryDelayMs)
                             return
                         }
                     }
@@ -293,33 +319,40 @@ fun VoiceBottomSheet(
                     error == SpeechRecognizer.ERROR_CLIENT ||
                     error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ||
                     error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ||
-                    error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
+                    error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                    isServerDisconnected ||
+                    isTooManyRequests
                 ) {
                     showSystemFallbackButton = true
                 }
 
                 haptics.warning()
-                statusMessage = when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH ->
+                statusMessage = when {
+                    error == SpeechRecognizer.ERROR_NO_MATCH ->
                         "No se entendió la frase. Habla más cerca del micrófono o edita abajo."
-                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                         "No se escuchó voz. Toca el micrófono e intenta de nuevo."
-                    SpeechRecognizer.ERROR_AUDIO ->
+                    error == SpeechRecognizer.ERROR_AUDIO ->
                         "No se pudo abrir el audio directo. Toca «Usar micrófono del sistema»."
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
+                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
                         "El servicio de voz estaba ocupado. Toca el micrófono nuevamente."
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                    error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
                         "Permiso de micrófono requerido. Verifícalo en los ajustes de la app."
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                    error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
                         "Sin paquete offline de español. Descárgalo en Ajustes de Voz o usa «Usar micrófono del sistema»."
-                    SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+                    error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
                         "Idioma español offline no descargado. Usa «Usar micrófono del sistema» o escribe abajo."
+                    isServerDisconnected ->
+                        "El servicio de voz del sistema se desconectó. Toca el micrófono para reintentar o usa «Usar micrófono del sistema»."
+                    isTooManyRequests ->
+                        "Demasiadas solicitudes de voz seguidas. Espera un instante y toca el micrófono."
                     else ->
                         "No se pudo capturar audio (código $error). Prueba «Usar micrófono del sistema»."
                 }
             }
 
             override fun onResults(results: Bundle?) {
+                if (isStale()) return
                 isListening = false
                 isSpeechReady = false
                 rmsLevel = 0f
@@ -348,6 +381,7 @@ fun VoiceBottomSheet(
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
+                if (isStale()) return
                 val partial = partialResults
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull { !it.isNullOrBlank() }
@@ -417,7 +451,7 @@ fun VoiceBottomSheet(
 
     DisposableEffect(Unit) {
         onDispose {
-            mainHandler.removeCallbacksAndMessages(null)
+            isDisposedRef[0] = true
             destroyRecognizer()
         }
     }
@@ -519,7 +553,7 @@ fun VoiceBottomSheet(
                         modifier = Modifier
                             .clip(CircleShape)
                             .border(0.75.dp, colors.hairline, CircleShape)
-                            .clickable { launchSystemSpeechDialog(preferOffline = true) }
+                            .clickable { launchSystemSpeechDialog(preferOffline = false) }
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
