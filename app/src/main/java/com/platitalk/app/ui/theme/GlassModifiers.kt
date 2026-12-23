@@ -780,13 +780,14 @@ fun Modifier.liquidPressScale(
 }
 
 /**
- * Pinned-header layout with a progressive frosted-crystal top edge veil.
+ * Pinned-header layout with a seamless progressive frosted-crystal top edge veil.
  *
  * - The [header] (title, Settings button, Back button) stays pinned and 100% razor-sharp
  *   ABOVE the blur layer at all times.
- * - Only the scrollable [content] passing underneath the header is captured into a local
- *   [HazeState] and progressively blurred like frosted crystal as the user scrolls.
- * - At rest (scroll offset == 0), the frosted veil is completely transparent (alpha = 0).
+ * - Uses transparent Haze background + paired Offscreen DstOut/DstIn alpha feathering so
+ *   scrolling content transitions imperceptibly from sharp to frosted crystal with zero
+ *   horizontal seam, intensifying gradually as the user scrolls.
+ * - At rest (scroll offset == 0), the frosted veil is completely inactive (alpha = 0).
  */
 @Composable
 fun FrostedTopBarLayout(
@@ -800,33 +801,35 @@ fun FrostedTopBarLayout(
     val intensity = PlatitalkTheme.glassIntensity
     val reduceTransparency = PlatitalkTheme.reduceTransparency
     val scrollHazeState = remember { HazeState() }
+    val density = LocalDensity.current
 
     val statusBarTop = WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding()
     val topContentPadding = statusBarTop + headerHeight + 12.dp
+    // Extended feather zone so the blur-to-sharp transition is completely imperceptible
+    val blurZoneHeight = statusBarTop + headerHeight + 56.dp
+    val blurZoneHeightPx = with(density) { blurZoneHeight.toPx() }
 
     val scrollProgress by remember(listState) {
         androidx.compose.runtime.derivedStateOf {
             if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / 56f).coerceIn(0f, 1f)
+            else (listState.firstVisibleItemScrollOffset / 120f).coerceIn(0f, 1f)
         }
     }
     val frostAlpha by animateFloatAsState(
         targetValue = scrollProgress,
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = tween(durationMillis = 200),
         label = "frosted_top_bar_alpha"
     )
 
-    val frostTint = remember(colors.bgCanvas, colors.isDark) {
-        colors.bgCanvas.copy(alpha = if (colors.isDark) 0.48f else 0.56f)
-    }
-    val hazeStyle = remember(colors.bgCanvas, frostTint, intensity.blurDp) {
+    val dynamicBlurRadius = ((intensity.blurDp + 6f) * (0.35f + 0.65f * frostAlpha)).dp
+    val hazeStyle = remember(dynamicBlurRadius) {
         HazeStyle(
-            backgroundColor = colors.bgCanvas,
-            tint = HazeTint(color = frostTint),
-            blurRadius = (intensity.blurDp + 6f).dp,
-            noiseFactor = 0.015f
+            backgroundColor = Color.Transparent,
+            tint = HazeTint.Unspecified,
+            blurRadius = dynamicBlurRadius,
+            noiseFactor = 0.012f
         )
     }
     val progressiveSpec = remember {
@@ -835,47 +838,106 @@ fun FrostedTopBarLayout(
             endIntensity = 0f
         )
     }
-    val crystalFadeBrush = remember(colors.bgCanvas, colors.scrollEdgeScrim, colors.glassInnerSheen, colors.isDark, reduceTransparency) {
+
+    // Smooth S-curve feather brushes (guaranteed 0% alpha at the bottom edge -> zero seam)
+    val sharpFadeOutBrush = remember(frostAlpha, blurZoneHeightPx) {
+        Brush.verticalGradient(
+            0.00f to Color.Black.copy(alpha = 0.96f * frostAlpha),
+            0.38f to Color.Black.copy(alpha = 0.84f * frostAlpha),
+            0.62f to Color.Black.copy(alpha = 0.42f * frostAlpha),
+            0.82f to Color.Black.copy(alpha = 0.10f * frostAlpha),
+            1.00f to Color.Transparent,
+            startY = 0f,
+            endY = blurZoneHeightPx
+        )
+    }
+    val blurFadeInBrush = remember(frostAlpha, blurZoneHeightPx) {
+        Brush.verticalGradient(
+            0.00f to Color.Black.copy(alpha = 1.00f * frostAlpha),
+            0.40f to Color.Black.copy(alpha = 0.92f * frostAlpha),
+            0.65f to Color.Black.copy(alpha = 0.48f * frostAlpha),
+            0.84f to Color.Black.copy(alpha = 0.12f * frostAlpha),
+            1.00f to Color.Transparent,
+            startY = 0f,
+            endY = blurZoneHeightPx
+        )
+    }
+    val topReadabilityScrim = remember(colors.bgCanvas, colors.scrollEdgeScrim, colors.isDark, reduceTransparency, frostAlpha) {
         if (reduceTransparency) {
             Brush.verticalGradient(
-                0.0f to colors.scrollEdgeScrim.copy(alpha = 0.96f),
-                0.62f to colors.scrollEdgeScrim.copy(alpha = 0.78f),
-                1.0f to Color.Transparent
+                0.00f to colors.scrollEdgeScrim.copy(alpha = 0.96f * frostAlpha),
+                0.52f to colors.scrollEdgeScrim.copy(alpha = 0.70f * frostAlpha),
+                0.82f to colors.scrollEdgeScrim.copy(alpha = 0.20f * frostAlpha),
+                1.00f to Color.Transparent
             )
         } else {
+            // Very subtle atmospheric veil only near the status bar so backdrop luminance blends seamlessly
             Brush.verticalGradient(
-                0.0f to colors.bgCanvas.copy(alpha = if (colors.isDark) 0.64f else 0.70f),
-                0.56f to colors.bgCanvas.copy(alpha = if (colors.isDark) 0.30f else 0.34f),
-                0.86f to colors.glassInnerSheen.copy(alpha = if (colors.isDark) 0.04f else 0.07f),
-                1.0f to Color.Transparent
+                0.00f to colors.bgCanvas.copy(alpha = (if (colors.isDark) 0.34f else 0.42f) * frostAlpha),
+                0.45f to colors.bgCanvas.copy(alpha = (if (colors.isDark) 0.14f else 0.18f) * frostAlpha),
+                0.78f to Color.Transparent,
+                1.00f to Color.Transparent
             )
         }
     }
 
     androidx.compose.foundation.layout.Box(modifier = modifier.fillMaxSize()) {
-        // Layer A: Scrollable content (haze source for the frosted top edge)
+        // Layer A: Scrollable content (inner Box captured at full opacity by Haze; outer Box softly feathers top edge)
         androidx.compose.foundation.layout.Box(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (!reduceTransparency) {
-                        Modifier.hazeSource(state = scrollHazeState)
+                    if (!reduceTransparency && frostAlpha > 0.005f) {
+                        Modifier
+                            .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = sharpFadeOutBrush,
+                                    topLeft = Offset.Zero,
+                                    size = Size(size.width, blurZoneHeightPx),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstOut
+                                )
+                            }
                     } else {
                         Modifier
                     }
                 )
         ) {
-            content(topContentPadding)
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (!reduceTransparency) {
+                            Modifier.hazeSource(state = scrollHazeState)
+                        } else {
+                            Modifier
+                        }
+                    )
+            ) {
+                content(topContentPadding)
+            }
         }
 
-        // Layer B: Progressive frosted-crystal blur ONLY over scrolled content, BEHIND the header
+        // Layer B: Seamless progressive frosted-crystal blur ONLY over scrolled content, BEHIND the header
         if (frostAlpha > 0.005f) {
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
                     .align(androidx.compose.ui.Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(statusBarTop + headerHeight + 22.dp)
-                    .graphicsLayer { alpha = frostAlpha }
+                    .height(blurZoneHeight)
+                    .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        if (!reduceTransparency) {
+                            drawRect(
+                                brush = blurFadeInBrush,
+                                topLeft = Offset.Zero,
+                                size = size,
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                            )
+                        }
+                    }
                     .then(
                         if (!reduceTransparency) {
                             Modifier.hazeEffect(state = scrollHazeState, style = hazeStyle) {
@@ -885,7 +947,7 @@ fun FrostedTopBarLayout(
                             Modifier
                         }
                     )
-                    .background(crystalFadeBrush)
+                    .background(topReadabilityScrim)
             )
         }
 

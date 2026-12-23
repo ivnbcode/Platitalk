@@ -3,5 +3,5 @@
   "versionName": "1.7.2",
   "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.7.2.apk",
   "sha256": "83da7c2841814335aa20c111250794f9890f24c36229ebfd2709c954d9ddfebe",
-  "changelog": "Corrección visual del cristal congelado superior: el título, el botón de Ajustes y el botón de regresar ahora permanecen siempre nítidos y fijos por encima del blur, mientras solo el contenido desplazable se difumina al pasar por debajo."
+  "changelog": "Transición completamente fluida e imperceptible en el borde inferior del cristal congelado superior, con desenfoque que se intensifica progresivamente al hacer scroll y sin corte visual."
 }
