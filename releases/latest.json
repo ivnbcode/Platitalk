@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "1.7.0",
-  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.7.0.apk",
-  "sha256": "842c78573f5aff2bb192eb1bf777b1ef01b8386f20fd3a8b119b3ca8df575aae",
+  "versionCode": 16,
+  "versionName": "1.7.1",
+  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.7.1.apk",
+  "sha256": "b8bbb22c6d191c06fc34bc5c633e6dd8c7d8c925376b7b01781e0ee103b1b2bb",
   "changelog": "Nuevo gráfico interactivo de flujo en Gráficos (curva suave con exploración táctil, acumulado y cambio diario) y desenfoque progresivo tipo cristal congelado en el borde superior al hacer scroll en toda la app."
 }
