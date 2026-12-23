@@ -17,7 +17,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -770,4 +775,73 @@ fun Modifier.liquidPressScale(
         scaleX = scale
         scaleY = scale
     }
+}
+
+/**
+ * Progressive frosted-crystal top edge veil (Apple Liquid Glass style).
+ * Placed over scrollable content so scrolling items progressively freeze and blur
+ * into translucent ice as they glide underneath the status bar at 120 FPS.
+ */
+@Composable
+fun TopFrostedEdgeOverlay(
+    reduceTransparency: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val colors = PlatitalkTheme.colors
+    val intensity = PlatitalkTheme.glassIntensity
+    val hazeState = LocalContentHazeState.current
+    val statusBarTop = androidx.compose.foundation.layout.WindowInsets.statusBars
+        .asPaddingValues()
+        .calculateTopPadding()
+    val overlayHeight = statusBarTop + 34.dp
+
+    val frostTint = remember(colors.bgCanvas, colors.isDark) {
+        colors.bgCanvas.copy(alpha = if (colors.isDark) 0.44f else 0.50f)
+    }
+    val hazeStyle = remember(colors.bgCanvas, frostTint, intensity.blurDp) {
+        HazeStyle(
+            backgroundColor = colors.bgCanvas,
+            tint = HazeTint(color = frostTint),
+            blurRadius = (intensity.blurDp + 6f).dp,
+            noiseFactor = 0.015f
+        )
+    }
+    val progressiveSpec = remember {
+        dev.chrisbanes.haze.HazeProgressive.verticalGradient(
+            startIntensity = 1f,
+            endIntensity = 0f
+        )
+    }
+    val crystalFadeBrush = remember(colors.bgCanvas, colors.scrollEdgeScrim, colors.glassInnerSheen, colors.isDark, reduceTransparency) {
+        if (reduceTransparency) {
+            Brush.verticalGradient(
+                0.0f to colors.scrollEdgeScrim.copy(alpha = 0.96f),
+                0.55f to colors.scrollEdgeScrim.copy(alpha = 0.72f),
+                1.0f to Color.Transparent
+            )
+        } else {
+            Brush.verticalGradient(
+                0.0f to colors.bgCanvas.copy(alpha = if (colors.isDark) 0.56f else 0.62f),
+                0.48f to colors.bgCanvas.copy(alpha = if (colors.isDark) 0.22f else 0.26f),
+                0.82f to colors.glassInnerSheen.copy(alpha = if (colors.isDark) 0.03f else 0.06f),
+                1.0f to Color.Transparent
+            )
+        }
+    }
+
+    androidx.compose.foundation.layout.Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(overlayHeight)
+            .then(
+                if (hazeState != null && !reduceTransparency) {
+                    Modifier.hazeEffect(state = hazeState, style = hazeStyle) {
+                        progressive = progressiveSpec
+                    }
+                } else {
+                    Modifier
+                }
+            )
+            .background(crystalFadeBrush)
+    )
 }

@@ -29,7 +29,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -256,15 +257,18 @@ fun SettingsScreen(
         7 to "D"
     )
 
+    val statusBarTop = androidx.compose.foundation.layout.WindowInsets.statusBars
+        .asPaddingValues()
+        .calculateTopPadding()
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .navigationBarsPadding(),
         contentPadding = PaddingValues(
             start = 20.dp,
             end = 20.dp,
-            top = 12.dp,
+            top = statusBarTop + 12.dp,
             bottom = 36.dp
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp)

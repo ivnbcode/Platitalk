@@ -76,6 +76,14 @@ class ChartsStatsTest {
         assertEquals(40_905L, decStats.periodBalance)
         assertEquals("Mercado", decStats.topCategory?.category)
 
+        assertEquals(3, decStats.flowPoints.size)
+        assertEquals("2026-12-05", decStats.flowPoints[0].date)
+        assertEquals(-45_000L, decStats.flowPoints[0].cumulativeBalance)
+        assertEquals("2026-12-12", decStats.flowPoints[1].date)
+        assertEquals(56_905L, decStats.flowPoints[1].cumulativeBalance)
+        assertEquals("2026-12-13", decStats.flowPoints[2].date)
+        assertEquals(40_905L, decStats.flowPoints[2].cumulativeBalance)
+
         assertEquals(2, decStats.monthlySummaries.size)
         assertEquals(YearMonth.of(2026, 12), decStats.monthlySummaries[0].yearMonth)
         assertEquals(40_905L, decStats.monthlySummaries[0].net)

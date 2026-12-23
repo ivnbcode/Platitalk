@@ -28,6 +28,13 @@ data class DailyComparison(
     val expense: Long
 )
 
+data class FlowPoint(
+    val date: String,
+    val label: String,
+    val netChange: Long,
+    val cumulativeBalance: Long
+)
+
 data class MonthlySummary(
     val yearMonth: YearMonth,
     val label: String, // e.g., "Diciembre 2026"
@@ -45,6 +52,7 @@ data class ChartStats(
     val topCategory: CategoryBreakdown? = null,
     val categoryBreakdowns: List<CategoryBreakdown> = emptyList(),
     val dailyComparisons: List<DailyComparison> = emptyList(),
+    val flowPoints: List<FlowPoint> = emptyList(),
     val monthlySummaries: List<MonthlySummary> = emptyList(),
     val topExpenses: List<Transaction> = emptyList()
 )

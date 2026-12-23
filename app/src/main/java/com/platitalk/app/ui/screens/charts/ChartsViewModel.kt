@@ -8,6 +8,7 @@ import com.platitalk.app.domain.model.ChartFocus
 import com.platitalk.app.domain.model.ChartPeriod
 import com.platitalk.app.domain.model.ChartStats
 import com.platitalk.app.domain.model.DailyComparison
+import com.platitalk.app.domain.model.FlowPoint
 import com.platitalk.app.domain.model.MonthlySummary
 import com.platitalk.app.domain.model.Transaction
 import com.platitalk.app.domain.model.TransactionType
@@ -31,7 +32,8 @@ data class ChartsUiState(
     val focus: ChartFocus = ChartFocus.EXPENSES,
     val stats: ChartStats = ChartStats(),
     val selectedCategory: String? = null,
-    val selectedDayDate: String? = null
+    val selectedDayDate: String? = null,
+    val selectedFlowDate: String? = null
 )
 
 @HiltViewModel
@@ -44,6 +46,7 @@ class ChartsViewModel @Inject constructor(
     private val selectedFocus = MutableStateFlow(ChartFocus.EXPENSES)
     private val selectedCategory = MutableStateFlow<String?>(null)
     private val selectedDayDate = MutableStateFlow<String?>(null)
+    private val selectedFlowDate = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<ChartsUiState> = combine(
         transactionRepository.observeAll(),
@@ -51,7 +54,8 @@ class ChartsViewModel @Inject constructor(
         selectedMonth,
         selectedFocus,
         selectedCategory,
-        selectedDayDate
+        selectedDayDate,
+        selectedFlowDate
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val all = values[0] as List<Transaction>
@@ -60,6 +64,7 @@ class ChartsViewModel @Inject constructor(
         val focus = values[3] as ChartFocus
         val cat = values[4] as String?
         val day = values[5] as String?
+        val flowDay = values[6] as String?
 
         val stats = computeStats(
             allTransactions = all,
@@ -78,6 +83,8 @@ class ChartsViewModel @Inject constructor(
         val validCategory = cat?.takeIf { c -> stats.categoryBreakdowns.any { it.category == c } }
         val validDay = day?.takeIf { d -> stats.dailyComparisons.any { it.date == d } }
             ?: stats.dailyComparisons.lastOrNull()?.date
+        val validFlowDay = flowDay?.takeIf { d -> stats.flowPoints.any { it.date == d } }
+            ?: stats.flowPoints.lastOrNull()?.date
 
         ChartsUiState(
             period = period,
@@ -86,7 +93,8 @@ class ChartsViewModel @Inject constructor(
             focus = focus,
             stats = stats,
             selectedCategory = validCategory,
-            selectedDayDate = validDay
+            selectedDayDate = validDay,
+            selectedFlowDate = validFlowDay
         )
     }.stateIn(
         scope = viewModelScope,
@@ -98,18 +106,21 @@ class ChartsViewModel @Inject constructor(
         selectedPeriod.value = period
         selectedCategory.value = null
         selectedDayDate.value = null
+        selectedFlowDate.value = null
     }
 
     fun onPreviousMonth() {
         selectedMonth.value = selectedMonth.value.minusMonths(1)
         selectedCategory.value = null
         selectedDayDate.value = null
+        selectedFlowDate.value = null
     }
 
     fun onNextMonth() {
         selectedMonth.value = selectedMonth.value.plusMonths(1)
         selectedCategory.value = null
         selectedDayDate.value = null
+        selectedFlowDate.value = null
     }
 
     fun onSelectMonth(month: YearMonth) {
@@ -117,6 +128,7 @@ class ChartsViewModel @Inject constructor(
         selectedMonth.value = month
         selectedCategory.value = null
         selectedDayDate.value = null
+        selectedFlowDate.value = null
     }
 
     fun onFocusSelected(focus: ChartFocus) {
@@ -130,6 +142,10 @@ class ChartsViewModel @Inject constructor(
 
     fun onDaySelected(date: String) {
         selectedDayDate.value = date
+    }
+
+    fun onFlowPointSelected(date: String) {
+        selectedFlowDate.value = date
     }
 
     companion object {
@@ -232,6 +248,19 @@ class ChartsViewModel @Inject constructor(
                 )
             }
 
+            // Cumulative cash-flow evolution points
+            var runningBalance = 0L
+            val flowPoints = dailyComparisons.map { day ->
+                val net = day.income - day.expense
+                runningBalance += net
+                FlowPoint(
+                    date = day.date,
+                    label = day.label,
+                    netChange = net,
+                    cumulativeBalance = runningBalance
+                )
+            }
+
             val topExpenses = expenses
                 .sortedByDescending { it.amount }
                 .take(5)
@@ -245,6 +274,7 @@ class ChartsViewModel @Inject constructor(
                 topCategory = categoryBreakdowns.firstOrNull(),
                 categoryBreakdowns = categoryBreakdowns,
                 dailyComparisons = dailyComparisons,
+                flowPoints = flowPoints,
                 monthlySummaries = monthlySummaries,
                 topExpenses = topExpenses
             )

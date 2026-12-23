@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -66,6 +68,7 @@ fun ChartsScreen(
     onFocusSelected: (ChartFocus) -> Unit,
     onCategorySelected: (String?) -> Unit,
     onDaySelected: (String) -> Unit,
+    onFlowPointSelected: (String) -> Unit,
     onTransactionClick: (Transaction) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -73,6 +76,7 @@ fun ChartsScreen(
     val colors = PlatitalkTheme.colors
     val haptics = LocalPlatitalkHaptics.current
     val stats = uiState.stats
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val periodSubtitle = if (uiState.period == ChartPeriod.MONTH) {
         Formatters.formatMonthLabel(uiState.selectedMonth)
     } else {
@@ -80,13 +84,11 @@ fun ChartsScreen(
     }
 
     LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 20.dp,
             end = 20.dp,
-            top = 12.dp,
+            top = statusBarTop + 12.dp,
             bottom = 112.dp
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -378,7 +380,75 @@ fun ChartsScreen(
             }
         }
 
-        // 4. Monthly Balances Overview (tap any month to filter)
+        // 4. Interactive Cash Flow Chart
+        item(key = "flow_chart_module", contentType = "flow_chart") {
+            LiquidGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(18.dp)
+            ) {
+                val selectedPoint = stats.flowPoints.firstOrNull { it.date == uiState.selectedFlowDate }
+                    ?: stats.flowPoints.lastOrNull()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Gráfico de flujo",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.inkPrimary
+                        )
+                        if (selectedPoint != null) {
+                            Text(
+                                text = "Acumulado al ${selectedPoint.label}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.inkSecondary
+                            )
+                        }
+                    }
+                    if (selectedPoint != null) {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = Formatters.formatAmount(selectedPoint.cumulativeBalance, showPlus = true),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold).tabularNumbers(),
+                                color = if (selectedPoint.cumulativeBalance > 0) colors.income else colors.inkPrimary
+                            )
+                            Text(
+                                text = "Día ${Formatters.formatAmount(selectedPoint.netChange, showPlus = true)}",
+                                style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                                color = if (selectedPoint.netChange > 0) colors.income else colors.inkSecondary
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (stats.flowPoints.isEmpty()) {
+                    Text(
+                        text = "Sin datos de flujo en este período",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.inkSecondary
+                    )
+                } else {
+                    FlowChartCanvas(
+                        points = stats.flowPoints,
+                        selectedDate = selectedPoint?.date,
+                        onSelectPoint = { pt ->
+                            haptics.tick()
+                            onFlowPointSelected(pt)
+                        }
+                    )
+                }
+            }
+        }
+
+        // 5. Monthly Balances Overview (tap any month to filter)
         item(key = "monthly_summary_module", contentType = "monthly_summary") {
             LiquidGlassCard(
                 modifier = Modifier.fillMaxWidth(),
