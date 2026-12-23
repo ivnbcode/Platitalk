@@ -14,8 +14,8 @@ android {
         applicationId = "com.platitalk.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.7.3"
+        versionCode = 19
+        versionName = "1.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

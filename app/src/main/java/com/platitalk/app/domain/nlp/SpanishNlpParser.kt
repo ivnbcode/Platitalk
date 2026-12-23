@@ -187,7 +187,9 @@ object SpanishNlpParser {
         var inheritedType = globalType ?: TransactionType.GASTO
 
         for (segment in segments) {
-            val amountMatch = AmountParser.extractFirst(segment) ?: continue
+            val amountMatch = MathExpressionEvaluator.extractNaturalMathAmount(segment)
+                ?: AmountParser.extractFirst(segment)
+                ?: continue
 
             // Per-segment date/time override if explicitly mentioned in that clause
             val (segDate, segTime) = extractDateAndTime(

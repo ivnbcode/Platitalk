@@ -335,56 +335,108 @@ fun HomeScreen(
             }
         }
 
-        // Single pill bar for natural language input
+        // Single pill bar for natural language input (+ subtle live math preview when calculating)
         item(key = "nlp_bar", contentType = "nlp_bar") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .liquidGlass(shape = CircleShape, strong = false, elevation = 4.dp)
-                    .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    if (uiState.nlpInput.isEmpty()) {
-                        Text(
-                            text = "Escribe ej: café 4 mil y bus 3500…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.inkSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+            val liveMathPreview = remember(uiState.nlpInput) {
+                val text = uiState.nlpInput.trim()
+                if (text.isEmpty()) {
+                    null
+                } else {
+                    val mathMatch = com.platitalk.app.domain.nlp.MathExpressionEvaluator.extractNaturalMathAmount(text)
+                    if (mathMatch != null) {
+                        val drafts = com.platitalk.app.domain.nlp.SpanishNlpParser.parse(
+                            input = text,
+                            history = uiState.allTransactions,
+                            existingCategories = uiState.existingCategories
+                        )
+                        val firstDraft = drafts.firstOrNull()
+                        if (drafts.size == 1 && firstDraft != null) {
+                            "= ${Formatters.formatAmount(firstDraft.amount)} · ${firstDraft.description}"
+                        } else {
+                            "= ${Formatters.formatAmount(mathMatch.amount)}"
+                        }
+                    } else {
+                        null
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlass(shape = CircleShape, strong = false, elevation = 4.dp)
+                        .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (uiState.nlpInput.isEmpty()) {
+                            Text(
+                                text = "Escribe ej: café 4 mil y bus 3500…",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        BasicTextField(
+                            value = uiState.nlpInput,
+                            onValueChange = onNlpInputChanged,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.inkPrimary),
+                            cursorBrush = SolidColor(colors.inkPrimary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                            keyboardActions = KeyboardActions(onSend = { onSubmitNlp() }),
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    BasicTextField(
-                        value = uiState.nlpInput,
-                        onValueChange = onNlpInputChanged,
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.inkPrimary),
-                        cursorBrush = SolidColor(colors.inkPrimary),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { onSubmitNlp() }),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (uiState.nlpInput.isNotBlank()) colors.primaryBg
+                                else colors.hairline
+                            )
+                            .clickable(enabled = uiState.nlpInput.isNotBlank()) { onSubmitNlp() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = PlatitalkIcons.Send,
+                            contentDescription = "Registrar",
+                            tint = if (uiState.nlpInput.isNotBlank()) colors.primaryInk else colors.inkSecondary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (uiState.nlpInput.isNotBlank()) colors.primaryBg
-                            else colors.hairline
-                        )
-                        .clickable(enabled = uiState.nlpInput.isNotBlank()) { onSubmitNlp() },
-                    contentAlignment = Alignment.Center
+                AnimatedVisibility(
+                    visible = liveMathPreview != null,
+                    enter = fadeIn(),
+                    exit = fadeOut()
                 ) {
-                    Icon(
-                        imageVector = PlatitalkIcons.Send,
-                        contentDescription = "Registrar",
-                        tint = if (uiState.nlpInput.isNotBlank()) colors.primaryInk else colors.inkSecondary,
-                        modifier = Modifier.size(17.dp)
-                    )
+                    liveMathPreview?.let { previewText ->
+                        Row(
+                            modifier = Modifier
+                                .padding(start = 12.dp)
+                                .clip(CircleShape)
+                                .background(colors.glassBgStrong)
+                                .border(0.75.dp, colors.hairline, CircleShape)
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = previewText,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold).tabularNumbers(),
+                                color = colors.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }

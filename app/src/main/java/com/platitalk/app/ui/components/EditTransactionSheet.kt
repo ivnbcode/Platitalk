@@ -156,13 +156,12 @@ fun EditTransactionSheet(
                 embedded = true
             )
 
-            // Amount field
-            GlassInputField(
+            // Amount field with inline calculator operators (+, −, ×, ÷, %, =)
+            AmountExpressionField(
                 label = "Monto (${transaction.currency})",
                 value = amountText,
-                onValueChange = { input -> amountText = input.filter { it.isDigit() } },
-                keyboardType = KeyboardType.Number,
-                isTabular = true
+                onValueChange = { amountText = it },
+                allowNegativeResult = false
             )
 
             // Description field
@@ -308,7 +307,9 @@ fun EditTransactionSheet(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            val parsedAmount = amountText.toLongOrNull() ?: 0L
+            val parsedAmount = com.platitalk.app.domain.nlp.MathExpressionEvaluator.evaluateExpression(amountText)
+                ?: amountText.toLongOrNull()
+                ?: 0L
             val isValid = parsedAmount > 0L && description.isNotBlank() &&
                 date.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$")) &&
                 time.matches(Regex("^\\d{2}:\\d{2}$"))

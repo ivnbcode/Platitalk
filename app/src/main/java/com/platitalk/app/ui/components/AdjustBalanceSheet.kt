@@ -58,10 +58,10 @@ fun AdjustBalanceSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var realBalanceText by remember { mutableStateOf("") }
-    var isNegative by remember { mutableStateOf(false) }
 
-    val rawAbs = realBalanceText.toLongOrNull()
-    val parsedRealBalance = rawAbs?.let { if (isNegative) -it else it }
+    val parsedRealBalance = remember(realBalanceText) {
+        com.platitalk.app.domain.nlp.MathExpressionEvaluator.evaluateExpression(realBalanceText)
+    }
     val diff = parsedRealBalance?.let { currentBalance - it }
 
     ModalBottomSheet(
@@ -145,17 +145,11 @@ fun AdjustBalanceSheet(
                 )
             }
 
-            GlassInputField(
+            AmountExpressionField(
                 label = "¿Cuánto dinero tienes realmente hoy? (COP)",
                 value = realBalanceText,
-                onValueChange = { input ->
-                    if (input.startsWith("-")) {
-                        isNegative = true
-                    }
-                    realBalanceText = input.filter { it.isDigit() }.take(12)
-                },
-                keyboardType = KeyboardType.Number,
-                isTabular = true
+                onValueChange = { realBalanceText = it },
+                allowNegativeResult = true
             )
 
             // Live reconciliation preview
