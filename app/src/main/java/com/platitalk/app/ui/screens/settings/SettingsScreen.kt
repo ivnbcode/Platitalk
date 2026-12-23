@@ -257,23 +257,13 @@ fun SettingsScreen(
         7 to "D"
     )
 
-    val statusBarTop = androidx.compose.foundation.layout.WindowInsets.statusBars
-        .asPaddingValues()
-        .calculateTopPadding()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .navigationBarsPadding(),
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = statusBarTop + 12.dp,
-            bottom = 36.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        item(key = "settings_header") {
+    com.platitalk.app.ui.theme.FrostedTopBarLayout(
+        listState = listState,
+        headerHeight = 52.dp,
+        modifier = modifier,
+        header = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -313,6 +303,20 @@ fun SettingsScreen(
                 )
             }
         }
+    ) { topContentPadding ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = topContentPadding,
+                bottom = 36.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
 
         // Feedback banner
         item(key = "feedback_banner") {
@@ -1074,6 +1078,7 @@ fun SettingsScreen(
                     color = colors.inkSecondary
                 )
             }
+        }
         }
     }
 

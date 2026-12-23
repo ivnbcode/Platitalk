@@ -569,12 +569,6 @@ private fun PlatitalkRoot(
                 }
             }
 
-            // Top Frosted Edge Effect: progressively blurs scrolling content like frosted crystal at top edge
-            com.platitalk.app.ui.theme.TopFrostedEdgeOverlay(
-                reduceTransparency = reduceTransparency,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
-
             // Bottom Scroll Edge Effect: softens scrolling rows entering the floating dock zone
             // while keeping Layer 3 refractive controls visually distinct.
             AnimatedVisibility(

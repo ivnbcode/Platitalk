@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -63,6 +64,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -778,25 +780,46 @@ fun Modifier.liquidPressScale(
 }
 
 /**
- * Progressive frosted-crystal top edge veil (Apple Liquid Glass style).
- * Placed over scrollable content so scrolling items progressively freeze and blur
- * into translucent ice as they glide underneath the status bar at 120 FPS.
+ * Pinned-header layout with a progressive frosted-crystal top edge veil.
+ *
+ * - The [header] (title, Settings button, Back button) stays pinned and 100% razor-sharp
+ *   ABOVE the blur layer at all times.
+ * - Only the scrollable [content] passing underneath the header is captured into a local
+ *   [HazeState] and progressively blurred like frosted crystal as the user scrolls.
+ * - At rest (scroll offset == 0), the frosted veil is completely transparent (alpha = 0).
  */
 @Composable
-fun TopFrostedEdgeOverlay(
-    reduceTransparency: Boolean = false,
-    modifier: Modifier = Modifier
+fun FrostedTopBarLayout(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    headerHeight: Dp = 56.dp,
+    modifier: Modifier = Modifier,
+    header: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+    content: @Composable (topContentPadding: Dp) -> Unit
 ) {
     val colors = PlatitalkTheme.colors
     val intensity = PlatitalkTheme.glassIntensity
-    val hazeState = LocalContentHazeState.current
-    val statusBarTop = androidx.compose.foundation.layout.WindowInsets.statusBars
+    val reduceTransparency = PlatitalkTheme.reduceTransparency
+    val scrollHazeState = remember { HazeState() }
+
+    val statusBarTop = WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding()
-    val overlayHeight = statusBarTop + 34.dp
+    val topContentPadding = statusBarTop + headerHeight + 12.dp
+
+    val scrollProgress by remember(listState) {
+        androidx.compose.runtime.derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) 1f
+            else (listState.firstVisibleItemScrollOffset / 56f).coerceIn(0f, 1f)
+        }
+    }
+    val frostAlpha by animateFloatAsState(
+        targetValue = scrollProgress,
+        animationSpec = tween(durationMillis = 160),
+        label = "frosted_top_bar_alpha"
+    )
 
     val frostTint = remember(colors.bgCanvas, colors.isDark) {
-        colors.bgCanvas.copy(alpha = if (colors.isDark) 0.44f else 0.50f)
+        colors.bgCanvas.copy(alpha = if (colors.isDark) 0.48f else 0.56f)
     }
     val hazeStyle = remember(colors.bgCanvas, frostTint, intensity.blurDp) {
         HazeStyle(
@@ -816,32 +839,67 @@ fun TopFrostedEdgeOverlay(
         if (reduceTransparency) {
             Brush.verticalGradient(
                 0.0f to colors.scrollEdgeScrim.copy(alpha = 0.96f),
-                0.55f to colors.scrollEdgeScrim.copy(alpha = 0.72f),
+                0.62f to colors.scrollEdgeScrim.copy(alpha = 0.78f),
                 1.0f to Color.Transparent
             )
         } else {
             Brush.verticalGradient(
-                0.0f to colors.bgCanvas.copy(alpha = if (colors.isDark) 0.56f else 0.62f),
-                0.48f to colors.bgCanvas.copy(alpha = if (colors.isDark) 0.22f else 0.26f),
-                0.82f to colors.glassInnerSheen.copy(alpha = if (colors.isDark) 0.03f else 0.06f),
+                0.0f to colors.bgCanvas.copy(alpha = if (colors.isDark) 0.64f else 0.70f),
+                0.56f to colors.bgCanvas.copy(alpha = if (colors.isDark) 0.30f else 0.34f),
+                0.86f to colors.glassInnerSheen.copy(alpha = if (colors.isDark) 0.04f else 0.07f),
                 1.0f to Color.Transparent
             )
         }
     }
 
-    androidx.compose.foundation.layout.Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(overlayHeight)
-            .then(
-                if (hazeState != null && !reduceTransparency) {
-                    Modifier.hazeEffect(state = hazeState, style = hazeStyle) {
-                        progressive = progressiveSpec
+    androidx.compose.foundation.layout.Box(modifier = modifier.fillMaxSize()) {
+        // Layer A: Scrollable content (haze source for the frosted top edge)
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (!reduceTransparency) {
+                        Modifier.hazeSource(state = scrollHazeState)
+                    } else {
+                        Modifier
                     }
-                } else {
-                    Modifier
-                }
+                )
+        ) {
+            content(topContentPadding)
+        }
+
+        // Layer B: Progressive frosted-crystal blur ONLY over scrolled content, BEHIND the header
+        if (frostAlpha > 0.005f) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .align(androidx.compose.ui.Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(statusBarTop + headerHeight + 22.dp)
+                    .graphicsLayer { alpha = frostAlpha }
+                    .then(
+                        if (!reduceTransparency) {
+                            Modifier.hazeEffect(state = scrollHazeState, style = hazeStyle) {
+                                progressive = progressiveSpec
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .background(crystalFadeBrush)
             )
-            .background(crystalFadeBrush)
-    )
+        }
+
+        // Layer C: Pinned razor-sharp header (title + top-right/back buttons) — NEVER blurred
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .align(androidx.compose.ui.Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(
+                    top = statusBarTop + 10.dp,
+                    start = 20.dp,
+                    end = 20.dp
+                ),
+            content = header
+        )
+    }
 }

@@ -90,22 +90,13 @@ fun BudgetScreen(
         BudgetStatus.EXCEEDED -> colors.danger
     }
 
-    val statusBarTop = androidx.compose.foundation.layout.WindowInsets.statusBars
-        .asPaddingValues()
-        .calculateTopPadding()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = statusBarTop + 12.dp,
-            bottom = 112.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Header
-        item(key = "budget_header") {
+    com.platitalk.app.ui.theme.FrostedTopBarLayout(
+        listState = listState,
+        headerHeight = 64.dp,
+        modifier = modifier,
+        header = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -193,6 +184,18 @@ fun BudgetScreen(
                 }
             }
         }
+    ) { topContentPadding ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = topContentPadding,
+                bottom = 112.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
 
         // Confidence progression card (motivational path to Master 100%)
         item(key = "confidence_card") {
@@ -620,6 +623,7 @@ fun BudgetScreen(
                     }
                 }
             }
+        }
         }
     }
 

@@ -3,5 +3,5 @@
   "versionName": "1.7.1",
   "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.7.1.apk",
   "sha256": "b8bbb22c6d191c06fc34bc5c633e6dd8c7d8c925376b7b01781e0ee103b1b2bb",
-  "changelog": "Nuevo gráfico interactivo de flujo en Gráficos (curva suave con exploración táctil, acumulado y cambio diario) y desenfoque progresivo tipo cristal congelado en el borde superior al hacer scroll en toda la app."
+  "changelog": "Corrección visual del cristal congelado superior: el título, el botón de Ajustes y el botón de regresar ahora permanecen siempre nítidos y fijos por encima del blur, mientras solo el contenido desplazable se difumina al pasar por debajo."
 }

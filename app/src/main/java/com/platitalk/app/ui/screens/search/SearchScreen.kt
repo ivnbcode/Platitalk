@@ -68,22 +68,13 @@ fun SearchScreen(
     val colors = PlatitalkTheme.colors
     val haptics = LocalPlatitalkHaptics.current
 
-    val statusBarTop = androidx.compose.foundation.layout.WindowInsets.statusBars
-        .asPaddingValues()
-        .calculateTopPadding()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = statusBarTop + 12.dp,
-            bottom = 112.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Header with Settings button in top-right corner
-        item(key = "search_header", contentType = "header") {
+    com.platitalk.app.ui.theme.FrostedTopBarLayout(
+        listState = listState,
+        headerHeight = 52.dp,
+        modifier = modifier,
+        header = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -124,6 +115,18 @@ fun SearchScreen(
                 }
             }
         }
+    ) { topContentPadding ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = topContentPadding,
+                bottom = 112.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
 
         // Liquid Glass Search Pill Bar
         item(key = "search_input", contentType = "search_input") {
@@ -300,6 +303,7 @@ fun SearchScreen(
                     }
                 )
             }
+        }
         }
     }
 }

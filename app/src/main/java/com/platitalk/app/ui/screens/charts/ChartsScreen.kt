@@ -76,24 +76,19 @@ fun ChartsScreen(
     val colors = PlatitalkTheme.colors
     val haptics = LocalPlatitalkHaptics.current
     val stats = uiState.stats
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val periodSubtitle = if (uiState.period == ChartPeriod.MONTH) {
         Formatters.formatMonthLabel(uiState.selectedMonth)
     } else {
         uiState.period.label
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = statusBarTop + 12.dp,
-            bottom = 112.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item(key = "charts_header", contentType = "header") {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    com.platitalk.app.ui.theme.FrostedTopBarLayout(
+        listState = listState,
+        headerHeight = 52.dp,
+        modifier = modifier,
+        header = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -134,6 +129,18 @@ fun ChartsScreen(
                 }
             }
         }
+    ) { topContentPadding ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = topContentPadding,
+                bottom = 112.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
 
         // Period, optional Month selector & Focus segmented pills
         item(key = "charts_filters", contentType = "filters") {
@@ -632,6 +639,7 @@ fun ChartsScreen(
                     }
                 }
             }
+        }
         }
     }
 }

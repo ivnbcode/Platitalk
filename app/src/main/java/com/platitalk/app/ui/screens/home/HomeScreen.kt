@@ -101,22 +101,13 @@ fun HomeScreen(
         }
     }
 
-    val statusBarTop = androidx.compose.foundation.layout.WindowInsets.statusBars
-        .asPaddingValues()
-        .calculateTopPadding()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = statusBarTop + 12.dp,
-            bottom = 112.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Minimalist Header with Settings button
-        item(key = "header", contentType = "header") {
+    com.platitalk.app.ui.theme.FrostedTopBarLayout(
+        listState = listState,
+        headerHeight = 52.dp,
+        modifier = modifier,
+        header = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -157,6 +148,18 @@ fun HomeScreen(
                 }
             }
         }
+    ) { topContentPadding ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = topContentPadding,
+                bottom = 112.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
 
         // In-app update notification banner (only shown when a newer release exists)
         if (updateState.shouldShowBanner) {
@@ -474,6 +477,7 @@ fun HomeScreen(
                     modifier = Modifier.animateItem()
                 )
             }
+        }
         }
     }
 }
