@@ -3,5 +3,5 @@
   "versionName": "1.8.0",
   "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.8.0.apk",
   "sha256": "e504c3410f8fc14c3cd994ae62c0343537e4ced411f957e11a6a45c0212fd26f",
-  "changelog": "Calculadora inteligente integrada sin romper la simplicidad: cálculos directos por voz y texto (ej. 'cena 120 mil entre 4', '3 empanadas a 3500', 'tenis 200 mil - 20%') con resultado en vivo, más barra de operadores (+, −, ×, ÷, %, =) al editar montos y al ajustar tu saldo."
+  "changelog": "Motor de cálculos por voz y texto mejorado para el habla cotidiana en Latinoamérica: ahora entiende conceptos intercalados ('20 mil en almuerzos por 2'), números hablados ('entre cuatro'), 'por ciento', cuentas compartidas ('a medias', 'miti miti', 'la mitad de'), 'cada uno' / 'c/u', propinas, descuentos y domicilios."
 }

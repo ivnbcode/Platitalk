@@ -7,7 +7,8 @@ data class ParsedAmount(
     val amount: Long,
     val startIndex: Int,
     val endIndex: Int,
-    val rawText: String
+    val rawText: String,
+    val extraSpansToStrip: List<IntRange> = emptyList()
 )
 
 /**

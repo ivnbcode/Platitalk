@@ -425,8 +425,27 @@ object SpanishNlpParser {
     }
 
     private fun buildCleanDescription(segment: String, amountMatch: ParsedAmount): String {
-        // 1. Remove the matched amount span
-        var cleaned = segment.removeRange(amountMatch.startIndex, amountMatch.endIndex)
+        // 1. Remove primary amount span + any extra math modifier spans (descending order to keep indices valid)
+        val allSpans = buildList {
+            if (amountMatch.startIndex in 0 until amountMatch.endIndex && amountMatch.endIndex <= segment.length) {
+                add(amountMatch.startIndex until amountMatch.endIndex)
+            }
+            amountMatch.extraSpansToStrip.forEach { range ->
+                val start = range.first.coerceIn(0, segment.length)
+                val endExcl = (range.last + 1).coerceIn(start, segment.length)
+                if (start < endExcl) add(start until endExcl)
+            }
+        }.sortedByDescending { it.first }
+
+        var cleaned = segment
+        var lastRemovedStart = Int.MAX_VALUE
+        for (span in allSpans) {
+            val endExcl = minOf(span.last + 1, lastRemovedStart)
+            if (span.first < endExcl) {
+                cleaned = cleaned.removeRange(span.first, endExcl)
+                lastRemovedStart = span.first
+            }
+        }
 
         // 2. Remove recurrence clauses
         for (pattern in recurrencePatterns) {
