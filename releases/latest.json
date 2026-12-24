@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "1.8.0",
-  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.8.0.apk",
-  "sha256": "e504c3410f8fc14c3cd994ae62c0343537e4ced411f957e11a6a45c0212fd26f",
+  "versionCode": 20,
+  "versionName": "1.8.1",
+  "apkUrl": "https://github.com/ivnbcode/Platitalk/raw/main/releases/platitalk-v1.8.1.apk",
+  "sha256": "76ec0b9b75d0df8bfd9b2815f91f9c932e4bf75c74115888d1632c04a91b0fcf",
   "changelog": "Motor de cálculos por voz y texto mejorado para el habla cotidiana en Latinoamérica: ahora entiende conceptos intercalados ('20 mil en almuerzos por 2'), números hablados ('entre cuatro'), 'por ciento', cuentas compartidas ('a medias', 'miti miti', 'la mitad de'), 'cada uno' / 'c/u', propinas, descuentos y domicilios."
 }
